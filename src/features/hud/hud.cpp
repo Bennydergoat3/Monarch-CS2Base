@@ -8,8 +8,7 @@
 #include "sdk/offsets.h"
 #include "menu/fonts.hpp"
 
-#include "ui/ui.hpp"
-#include "ui/runtime.hpp"
+#include "overlay/device.h"
 
 #include "imgui.h"
 
@@ -803,8 +802,8 @@ void render(bool menu_open) {
     if (::ui::fonts_ready() && visible) {
 
         static int frame = 0;
-        if (ui::app.device && ui::app.swap_chain && (frame++ % 5) == 0)
-            capture_backdrop(ui::app.device, ui::app.swap_chain, display);
+        if (render::g_d3d.device && render::g_d3d.swap && (frame++ % 5) == 0)
+            capture_backdrop(render::g_d3d.device, render::g_d3d.swap, display);
         prepare_blur(display);
     } else {
         g_captured = false;

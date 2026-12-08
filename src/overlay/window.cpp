@@ -3,7 +3,7 @@
 #include "menu/menu.h"
 #include "menu/preview.h"
 #include "menu/fonts.hpp"
-#include "menu/ui/ui.hpp"
+#include "overlay/device.h"
 
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -17,13 +17,12 @@
 
 #include "features/visuals/visuals.h"
 #include "features/combat/combat.h"
-#include "features/combat/penetration.h"
 #include "features/hud/hud.h"
 #include "features/misc/sounds.h"
 #include "features/misc/viewmodel.h"
 #include "features/skins/skins.h"
 #include "features/visuals/grenades.h"
-#include "overlay/weather.h"
+#include "features/misc/movement.h"
 
 #include <cstdio>
 #include <string>
@@ -88,6 +87,8 @@ std::string g_click_log;
 std::string g_cfg_save;
 std::string g_cfg_load;
 std::string g_cfg_test;
+bool g_shot_outline = false;
+std::wstring shot_dir();
 
 void click_args() {
     int argc = 0;
@@ -129,9 +130,16 @@ void click_args() {
         } else if (arg == L"--cfgtest" && i + 1 < argc) {
             const std::wstring name = argv[++i];
             g_cfg_test.assign(name.begin(), name.end());
+        } else if (arg == L"--outline") {
+            g_shot_outline = true;
         }
     }
     LocalFree(argv);
+
+    if (g_shot_outline && !shot_dir().empty()) {
+        vsp::visuals::cfg().text_outline = true;
+        vsp::visuals::cfg().text_size = 18.0f;
+    }
 }
 
 std::wstring shot_dir() {
@@ -382,6 +390,9 @@ void render_shots(const std::wstring& dir) {
         vsp::visuals::cfg().effects.hitmarker_color = 0xAA112233u;
         vsp::visuals::cfg().world.skybox = true;
         vsp::visuals::cfg().cham_c4.material = 2;
+        vsp::visuals::cfg().box_c4.enabled = true;
+        vsp::visuals::cfg().item_names = true;
+        vsp::visuals::cfg().box_weapon.color = 0xAA445566u;
         vsp::visuals::cfg().cham_enemy.glow = false;
         vsp::visuals::cfg().camera.key = 0x46;
         vsp::visuals::cfg().camera.mode = 1;
@@ -394,10 +405,19 @@ void render_shots(const std::wstring& dir) {
         vsp::viewmodel::cfg().static_hands = true;
         vsp::combat::cfg().aim.fov = 9;
         vsp::hud::cfg().scale = 1.37f;
-        vsp::combat::penetration::cfg().length = 8.5f;
         vsp::sounds::cfg().hit_choice = 2;
-        vsp::weather::cfg().type = 2;
-        vsp::grenades::cfg().trail_seconds = 1.25f;
+        vsp::grenades::cfg().linger = 1.25f;
+        vsp::grenades::cfg().predict = true;
+        vsp::grenades::cfg().predict_thickness = 3.5f;
+        vsp::movement::cfg().bhop = true;
+        vsp::movement::cfg().key = 0x20;
+        vsp::visuals::cfg().effects.tracers = true;
+        vsp::visuals::cfg().effects.tracer_thickness = 2.5f;
+        vsp::visuals::cfg().effects.tracer_max = 17;
+        vsp::visuals::cfg().effects.tracer_cubes = false;
+        vsp::visuals::cfg().avatar = true;
+        vsp::visuals::cfg().head_circle = true;
+        vsp::visuals::cfg().world.nightmode = true;
 
         const bool saved = vsp::config::save(g_cfg_test);
         const std::size_t files_before = vsp::config::list().size();
@@ -407,16 +427,18 @@ void render_shots(const std::wstring& dir) {
         vsp::viewmodel::cfg() = {};
         vsp::combat::cfg() = {};
         vsp::hud::cfg() = {};
-        vsp::combat::penetration::cfg() = {};
         vsp::sounds::cfg() = {};
-        vsp::weather::cfg() = {};
         vsp::grenades::cfg() = {};
+        vsp::movement::cfg() = {};
 
         const bool loaded = vsp::config::load(g_cfg_test);
         const bool visuals_ok = vsp::visuals::cfg().effects.hitmarker &&
                                 vsp::visuals::cfg().effects.hitmarker_color == 0xAA112233u &&
                                 vsp::visuals::cfg().world.skybox &&
                                 vsp::visuals::cfg().cham_c4.material == 2 &&
+                                vsp::visuals::cfg().box_c4.enabled &&
+                                vsp::visuals::cfg().item_names &&
+                                vsp::visuals::cfg().box_weapon.color == 0xAA445566u &&
                                 !vsp::visuals::cfg().cham_enemy.glow &&
                                 vsp::visuals::cfg().camera.key == 0x46 &&
                                 vsp::visuals::cfg().camera.mode == 1;
@@ -430,9 +452,19 @@ void render_shots(const std::wstring& dir) {
                              vsp::viewmodel::cfg().static_hands &&
                              vsp::combat::cfg().aim.fov == 9 &&
                              vsp::hud::cfg().scale == 1.37f &&
-                             vsp::combat::penetration::cfg().length == 8.5f &&
-                             vsp::sounds::cfg().hit_choice == 2 && vsp::weather::cfg().type == 2 &&
-                             vsp::grenades::cfg().trail_seconds == 1.25f;
+                             vsp::sounds::cfg().hit_choice == 2 &&
+                             vsp::grenades::cfg().linger == 1.25f &&
+                             vsp::grenades::cfg().predict &&
+                             vsp::grenades::cfg().predict_thickness == 3.5f &&
+                             vsp::movement::cfg().bhop &&
+                             vsp::movement::cfg().key == 0x20 &&
+                             vsp::visuals::cfg().effects.tracers &&
+                             vsp::visuals::cfg().effects.tracer_thickness == 2.5f &&
+                             vsp::visuals::cfg().effects.tracer_max == 17 &&
+                             !vsp::visuals::cfg().effects.tracer_cubes &&
+                             vsp::visuals::cfg().avatar &&
+                             vsp::visuals::cfg().head_circle &&
+                             vsp::visuals::cfg().world.nightmode;
 
         const std::string renamed_to = g_cfg_test + "_b";
         const bool renamed = vsp::config::rename(g_cfg_test, renamed_to);
@@ -471,11 +503,22 @@ int run() {
     RegisterClassExW(&wc);
 
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    RECT rect{ 0, 0, 860, 520 };
+
+    const ImVec2 ui_size = ui::menu::size();
+    const float margin = 8.f;
+    RECT rect{ 0, 0, static_cast<LONG>(ui_size.x + ui::preview::panel_width() + margin * 2.f),
+                       static_cast<LONG>(ui_size.y + margin * 2.f) };
     AdjustWindowRect(&rect, style, FALSE);
-    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"monarch", style, CW_USEDEFAULT, CW_USEDEFAULT,
-                                rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr,
-                                wc.hInstance, nullptr);
+    const int win_w = rect.right - rect.left;
+    const int win_h = rect.bottom - rect.top;
+
+    MONITORINFO monitor{ sizeof(monitor) };
+    GetMonitorInfoW(MonitorFromWindow(nullptr, MONITOR_DEFAULTTOPRIMARY), &monitor);
+    const int win_x = monitor.rcWork.left + (monitor.rcWork.right - monitor.rcWork.left - win_w) / 2;
+    const int win_y = monitor.rcWork.top + (monitor.rcWork.bottom - monitor.rcWork.top - win_h) / 2;
+
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"monarch ui preview", style, win_x, win_y,
+                                win_w, win_h, nullptr, nullptr, wc.hInstance, nullptr);
     if (!hwnd) return 1;
 
     const BOOL dark = TRUE;
@@ -502,9 +545,9 @@ int run() {
     io.LogFilename = nullptr;
     ImGui::StyleColorsDark();
 
-    ui::app.device = g_device;
-    ui::app.swap_chain = g_swap;
-    ui::app.window = hwnd;
+    render::g_d3d.device = g_device;
+    render::g_d3d.swap = g_swap;
+    render::g_d3d.window = hwnd;
     ::ui::load_fonts();
     ui::menu::load_fonts();
 
@@ -535,7 +578,7 @@ int run() {
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();
-        ui::menu::draw();
+        ui::menu::draw(ImVec2(margin, margin), ImGui::GetIO().DisplaySize);
         ImGui::Render();
 
         const float clear[4] = { 12.0f / 255.0f, 12.0f / 255.0f, 12.0f / 255.0f, 1.0f };

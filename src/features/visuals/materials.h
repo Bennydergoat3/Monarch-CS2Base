@@ -36,6 +36,14 @@ std::uintptr_t find(int style_index);
 
 int with_through_walls(int style_index, bool through);
 
+enum shading : int {
+    shaded_lit = 0,
+    shaded_unlit,
+    shaded_additive,
+};
+
+shading shading_of(int style_index);
+
 std::uintptr_t create_from_source(const char* source, const char* name);
 
 }

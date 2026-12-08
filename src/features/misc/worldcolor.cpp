@@ -12,6 +12,11 @@
 #include <windows.h>
 
 #include <cstring>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <mutex>
+#include <unordered_map>
 
 namespace vsp::misc {
 
@@ -75,6 +80,9 @@ unsigned char mix_channel(unsigned char source, unsigned char tint, float bright
     return static_cast<unsigned char>(mixed);
 }
 
+std::mutex g_wall_lock;
+std::unordered_map<std::uintptr_t, std::uint32_t> g_wall_original;
+
 bool is_cloud_or_sun(std::uint32_t hash) {
     static const std::uint32_t special[] = {
         fnv1a("materials/effects/clouds_001.vmat"),
@@ -97,8 +105,17 @@ bool is_cloud_or_sun(std::uint32_t hash) {
 
 void apply_meshes(std::uintptr_t batch, int batch_count) {
     const visuals::world_settings& world = visuals::cfg().world;
-    if (!world.world_color && !world.world_texture && !world.sun_color) return;
     if (!batch || batch_count <= 0 || batch_count > (1 << 20)) return;
+
+    if (!world.world_color && !world.world_texture && !world.sun_color) {
+        std::lock_guard<std::mutex> lock(g_wall_lock);
+        for (const auto& entry : g_wall_original) {
+            const std::uint32_t packed = entry.second;
+            visuals::write_bytes(entry.first, &packed, sizeof(packed));
+        }
+        g_wall_original.clear();
+        return;
+    }
 
     const float strength = world.world_tint_strength < 0.0f   ? 0.0f
                            : world.world_tint_strength > 1.0f ? 1.0f
@@ -142,13 +159,23 @@ void apply_meshes(std::uintptr_t batch, int batch_count) {
         out[1] = mix_channel(source[1], static_cast<unsigned char>((tint >> 8) & 0xFF), use_brightness, use_strength);
         out[2] = mix_channel(source[2], static_cast<unsigned char>((tint >> 16) & 0xFF), use_brightness, use_strength);
         out[3] = source[3];
+        {
+            std::lock_guard<std::mutex> lock(g_wall_lock);
+            if (g_wall_original.find(mesh + 0x50) == g_wall_original.end()) {
+                if (g_wall_original.size() > 65536) g_wall_original.clear();
+                std::uint32_t packed = 0;
+                std::memcpy(&packed, source, sizeof(packed));
+                g_wall_original[mesh + 0x50] = packed;
+            }
+        }
         visuals::write_bytes(mesh + 0x50, out, sizeof(out));
     }
 }
 
 void apply_records(std::uintptr_t object_array) {
     const visuals::world_settings& world = visuals::cfg().world;
-    if (!object_array || (!world.world_color && !world.sun_color && !world.ambient_color)) return;
+    if (!object_array || (!world.world_color && !world.sun_color && !world.ambient_color &&
+                          !world.nightmode && !world.fullbright)) return;
 
     const std::uintptr_t object_data = visuals::rd<std::uintptr_t>(object_array + 0x8);
     if (!object_data) return;
@@ -178,14 +205,105 @@ void apply_records(std::uintptr_t object_array) {
                                                              : world.world_brightness;
 
     for (int i = 0; i < count; ++i) {
+
         const std::uintptr_t color_address =
-            base + ((static_cast<std::size_t>(index) + i) << 5);
+            base + (static_cast<std::size_t>(index) + i) * 48;
         unsigned char rgba[4]{};
         if (!visuals::safe_copy(rgba, color_address, sizeof(rgba))) continue;
-        rgba[0] = mix_channel(rgba[0], r, brightness, strength);
-        rgba[1] = mix_channel(rgba[1], g, brightness, strength);
-        rgba[2] = mix_channel(rgba[2], b, brightness, strength);
+        if (world.fullbright) {
+            const float k = std::clamp(world.fullbright_intensity, 1.0f, 8.0f);
+            for (int channel = 0; channel < 3; ++channel) {
+                const float value = static_cast<float>((world.fullbright_color >> (channel * 8)) & 0xFF) / 255.0f * k;
+                rgba[channel] = static_cast<unsigned char>(std::clamp(value, 0.0f, 1.0f) * 255.0f);
+            }
+        } else {
+            rgba[0] = mix_channel(rgba[0], r, brightness, strength);
+            rgba[1] = mix_channel(rgba[1], g, brightness, strength);
+            rgba[2] = mix_channel(rgba[2], b, brightness, strength);
+        }
+        if (world.nightmode) {
+            const float amount = std::clamp(world.nightmode_exposure, 0.0f, 1.0f);
+            for (int channel = 0; channel < 3; ++channel) {
+                const float night = static_cast<float>((world.nightmode_color >> (channel * 8)) & 0xFF);
+                rgba[channel] = static_cast<unsigned char>(
+                    std::clamp(255.0f + (night - 255.0f) * amount, 0.0f, 255.0f));
+            }
+        }
         visuals::write_bytes(color_address, rgba, sizeof(rgba));
+    }
+}
+
+std::mutex g_range_lock;
+std::unordered_map<std::uintptr_t, std::uint32_t> g_range_original;
+
+std::uint32_t read_u32(std::uintptr_t address) {
+    std::uint32_t value = 0;
+    if (!visuals::safe_copy(&value, address, sizeof(value))) return 0;
+    return value;
+}
+
+void write_u32(std::uintptr_t address, std::uint32_t value) {
+    visuals::write_bytes(address, &value, sizeof(value));
+}
+
+struct mesh_range {
+    std::uintptr_t base{};
+    int count{};
+};
+
+mesh_range read_mesh_range(std::uintptr_t object_array) {
+    mesh_range range{};
+    if (!object_array) return range;
+    __try {
+        const std::uintptr_t head = *reinterpret_cast<std::uintptr_t*>(object_array);
+        if (head < 0x10000) return range;
+        const std::uintptr_t object = *reinterpret_cast<std::uintptr_t*>(head + 0x28);
+        if (object < 0x10000) return range;
+        const std::uintptr_t base = *reinterpret_cast<std::uintptr_t*>(object + 0x168);
+        const int count = *reinterpret_cast<int*>(object + 0x194);
+        if (base < 0x10000 || count <= 0 || count > 8192) return range;
+        range.base = base;
+        range.count = count;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        range = mesh_range{};
+    }
+    return range;
+}
+
+void apply_wall_color(std::uintptr_t object_array) {
+    const visuals::world_settings& world = visuals::cfg().world;
+    const mesh_range range = read_mesh_range(object_array);
+    if (!range.base || range.count <= 0) return;
+
+    constexpr std::size_t stride = 0x50;
+    constexpr std::size_t color_offset = 0x28;
+
+    if (!world.wall_color) {
+        std::lock_guard<std::mutex> lock(g_range_lock);
+        if (g_range_original.empty()) return;
+        for (int i = 0; i < range.count; ++i) {
+            const std::uintptr_t address =
+                range.base + stride * static_cast<std::size_t>(i) + color_offset;
+            const auto found = g_range_original.find(address);
+            if (found == g_range_original.end()) continue;
+            write_u32(address, found->second);
+            g_range_original.erase(found);
+        }
+        return;
+    }
+
+    const std::uint32_t packed = world.wall_color_value;
+    for (int i = 0; i < range.count; ++i) {
+        const std::uintptr_t address =
+            range.base + stride * static_cast<std::size_t>(i) + color_offset;
+        {
+            std::lock_guard<std::mutex> lock(g_range_lock);
+            if (g_range_original.find(address) == g_range_original.end()) {
+                if (g_range_original.size() > 16384) g_range_original.clear();
+                g_range_original[address] = read_u32(address);
+            }
+        }
+        write_u32(address, packed);
     }
 }
 
@@ -272,6 +390,8 @@ void __fastcall hook(std::uintptr_t self, std::uintptr_t a2, std::uintptr_t obje
     g_original(self, a2, object_array);
     __try {
         apply_records(object_array);
+
+        apply_wall_color(object_array);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
@@ -281,7 +401,7 @@ void __fastcall hook(std::uintptr_t self, std::uintptr_t a2, std::uintptr_t obje
 void tick_world_colour(std::uintptr_t system) {
     const visuals::world_settings& world = visuals::cfg().world;
     if (!system) return;
-    if (!world.ambient_color && !world.sun_color) return;
+    if (!world.ambient_color && !world.sun_color && !world.nightmode && !world.fullbright) return;
 
     const std::uintptr_t light = find_named(system, "light_environment", g_light_cache);
     const std::uintptr_t component =
@@ -293,6 +413,26 @@ void tick_world_colour(std::uintptr_t system) {
             write_color(component + off::lightenv::skycolor, world.ambient_tint);
         }
         if (world.sun_color) write_color(component + off::lightenv::color, world.sun_tint);
+        if (world.nightmode) {
+            const float amount = std::clamp(world.nightmode_exposure, 0.0f, 1.0f);
+            const float dim = 1.0f - amount * 0.85f;
+            const ImU32 night = IM_COL32(static_cast<int>(world.nightmode_color & 0xFF) * dim,
+                                         static_cast<int>((world.nightmode_color >> 8) & 0xFF) * dim,
+                                         static_cast<int>((world.nightmode_color >> 16) & 0xFF) * dim, 255);
+            write_color(component + off::lightenv::color, night);
+            write_color(component + off::lightenv::skycolor, night);
+            write_color(component + off::lightenv::skyambient, night);
+        }
+        if (world.fullbright) {
+            const float k = std::clamp(world.fullbright_intensity, 1.0f, 8.0f);
+            const ImU32 bright = IM_COL32(
+                static_cast<int>(std::clamp(static_cast<float>(world.fullbright_color & 0xFF) / 255.0f * k, 0.0f, 1.0f) * 255.0f),
+                static_cast<int>(std::clamp(static_cast<float>((world.fullbright_color >> 8) & 0xFF) / 255.0f * k, 0.0f, 1.0f) * 255.0f),
+                static_cast<int>(std::clamp(static_cast<float>((world.fullbright_color >> 16) & 0xFF) / 255.0f * k, 0.0f, 1.0f) * 255.0f), 255);
+            write_color(component + off::lightenv::color, bright);
+            write_color(component + off::lightenv::skycolor, bright);
+            write_color(component + off::lightenv::skyambient, bright);
+        }
     }
 
     static int tick = 0;

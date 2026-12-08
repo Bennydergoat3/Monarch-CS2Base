@@ -315,7 +315,8 @@ bool load(scene& out) {
 }
 
 void render(const scene& source, float yaw, int width, int height,
-            std::vector<std::uint32_t>& out, scene::frame* frame_out) {
+            std::vector<std::uint32_t>& out, scene::frame* frame_out,
+            const cham_style* style) {
     if (!source.ready || width <= 0 || height <= 0) return;
 
     constexpr int supersample = 2;
@@ -350,6 +351,9 @@ void render(const scene& source, float yaw, int width, int height,
     const float sin_yaw = std::sin(yaw);
 
     const float lx = 0.34f, ly = 0.52f, lz = 0.78f;
+
+    const bool cham = style && style->enabled;
+    const bool cham_lit = cham && style->lit;
 
     const float half_wide = static_cast<float>(wide) * 0.5f;
     const float half_tall = static_cast<float>(tall) * 0.5f;
@@ -432,12 +436,14 @@ void render(const scene& source, float yaw, int width, int height,
             uv[corner][0] = source.uvs[static_cast<std::size_t>(tri.uv[corner]) * 2];
             uv[corner][1] = source.uvs[static_cast<std::size_t>(tri.uv[corner]) * 2 + 1];
 
-            const float nx = static_cast<float>(tri.normal[corner][0]) / 127.f;
-            const float ny = static_cast<float>(tri.normal[corner][1]) / 127.f;
-            const float nz = static_cast<float>(tri.normal[corner][2]) / 127.f;
-            scene_normal[corner][0] = nx * cos_yaw + nz * sin_yaw;
-            scene_normal[corner][1] = ny;
-            scene_normal[corner][2] = nz * cos_yaw - nx * sin_yaw;
+            if (!cham || cham_lit) {
+                const float nx = static_cast<float>(tri.normal[corner][0]) / 127.f;
+                const float ny = static_cast<float>(tri.normal[corner][1]) / 127.f;
+                const float nz = static_cast<float>(tri.normal[corner][2]) / 127.f;
+                scene_normal[corner][0] = nx * cos_yaw + nz * sin_yaw;
+                scene_normal[corner][1] = ny;
+                scene_normal[corner][2] = nz * cos_yaw - nx * sin_yaw;
+            }
         }
 
         if (clipped) continue;
@@ -490,7 +496,11 @@ void render(const scene& source, float yaw, int width, int height,
                 depth[index] = iz;
 
                 float rgb[3];
-                if (texture) {
+                if (cham) {
+                    rgb[0] = 1.f;
+                    rgb[1] = 1.f;
+                    rgb[2] = 1.f;
+                } else if (texture) {
                     const float u = b0 * uv[0][0] + b1 * uv[1][0] + b2 * uv[2][0];
                     const float v = 1.f - (b0 * uv[0][1] + b1 * uv[1][1] + b2 * uv[2][1]);
                     sample(*texture, u, v, rgb);
@@ -500,19 +510,21 @@ void render(const scene& source, float yaw, int width, int height,
                     rgb[2] = static_cast<float>(material.b) / 255.f;
                 }
 
-                float nx = b0 * scene_normal[0][0] + b1 * scene_normal[1][0] + b2 * scene_normal[2][0];
-                float ny = b0 * scene_normal[0][1] + b1 * scene_normal[1][1] + b2 * scene_normal[2][1];
-                float nz = b0 * scene_normal[0][2] + b1 * scene_normal[1][2] + b2 * scene_normal[2][2];
-                const float length = std::sqrt(nx * nx + ny * ny + nz * nz);
-                if (length > 0.0001f) {
-                    nx /= length;
-                    ny /= length;
-                    nz /= length;
+                float light = 1.f;
+                if (!cham || cham_lit) {
+                    float nx = b0 * scene_normal[0][0] + b1 * scene_normal[1][0] + b2 * scene_normal[2][0];
+                    float ny = b0 * scene_normal[0][1] + b1 * scene_normal[1][1] + b2 * scene_normal[2][1];
+                    float nz = b0 * scene_normal[0][2] + b1 * scene_normal[1][2] + b2 * scene_normal[2][2];
+                    const float length = std::sqrt(nx * nx + ny * ny + nz * nz);
+                    if (length > 0.0001f) {
+                        nx /= length;
+                        ny /= length;
+                        nz /= length;
+                    }
+
+                    const float diffuse = std::abs(nx * lx + ny * ly + nz * lz);
+                    light = 0.58f + 0.52f * std::min(1.f, std::max(0.f, diffuse));
                 }
-
-                float diffuse = std::abs(nx * lx + ny * ly + nz * lz);
-
-                const float light = 0.58f + 0.52f * std::min(1.f, std::max(0.f, diffuse));
                 colour[index] = pack(clamp_byte(rgb[0] * light * 255.f),
                                      clamp_byte(rgb[1] * light * 255.f),
                                      clamp_byte(rgb[2] * light * 255.f), 255);

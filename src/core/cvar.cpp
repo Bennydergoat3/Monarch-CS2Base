@@ -97,6 +97,16 @@ bool set_float_at(std::uintptr_t cvar, float value) {
     return true;
 }
 
+float get_float(const char* name, float fallback) {
+    const std::uintptr_t cvar = find(name);
+    if (!cvar) return fallback;
+
+    const std::uint32_t type = visuals::rd<std::uint16_t>(cvar + 0x28);
+    if (type == 0) return visuals::rd<std::uint8_t>(cvar + 0x58) != 0 ? 1.0f : 0.0f;
+    if (type == 3) return static_cast<float>(visuals::rd<std::int32_t>(cvar + 0x58));
+    return visuals::rd<float>(cvar + 0x58);
+}
+
 bool get_bool_at(std::uintptr_t cvar, bool fallback) {
     if (!cvar) return fallback;
 

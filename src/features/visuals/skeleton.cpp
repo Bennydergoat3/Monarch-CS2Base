@@ -1,5 +1,6 @@
 #include "features/visuals/visuals.h"
 
+#include "overlay/scale.h"
 #include "menu/theme.h"
 
 namespace vsp::visuals {
@@ -42,11 +43,14 @@ void draw_skeleton(const player& p, ImDrawList* target) {
 void draw_skeleton_screen(const ImVec2* points, const bool* valid, ImDrawList* target) {
     ImDrawList* dl = target ? target : ImGui::GetBackgroundDrawList();
 
-    const float thickness = cfg().skeleton_thickness < 0.5f ? 0.5f : cfg().skeleton_thickness;
+    const float thickness = cfg().skeleton_thickness < 0.5f
+                                ? 0.5f
+                                : scale::px(cfg().skeleton_thickness);
+    const float edge = thickness + scale::px(1.5f);
 
     for (const auto& link : g_links)
         if (valid[link[0]] && valid[link[1]])
-            dl->AddLine(points[link[0]], points[link[1]], IM_COL32(0, 0, 0, 210), thickness + 1.5f);
+            dl->AddLine(points[link[0]], points[link[1]], IM_COL32(0, 0, 0, 210), edge);
     for (const auto& link : g_links)
         if (valid[link[0]] && valid[link[1]])
             dl->AddLine(points[link[0]], points[link[1]], cfg().colorskeleton, thickness);
@@ -55,8 +59,9 @@ void draw_skeleton_screen(const ImVec2* points, const bool* valid, ImDrawList* t
         for (int b = 0; b < bone_count; ++b)
             if (valid[b])
             {
-                dl->AddCircleFilled(points[b], thickness + 1.2f, IM_COL32(0, 0, 0, 210), 8);
-                dl->AddCircleFilled(points[b], thickness, cfg().colorskeleton, 8);
+                dl->AddCircleFilled(points[b], thickness + scale::px(1.2f), IM_COL32(0, 0, 0, 210), 8);
+                dl->AddCircleFilled(points[b], thickness < 1.0f ? 1.0f : thickness,
+                                     cfg().colorskeleton, 8);
             }
 }
 

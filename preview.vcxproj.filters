@@ -1,0 +1,384 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src\app">
+      <UniqueIdentifier>{591C951F-C4DA-5FB6-AB51-330EDFAAF4F6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core">
+      <UniqueIdentifier>{0B6E270C-A97C-5E48-BDF9-3AA95BEBEBA5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\features\combat">
+      <UniqueIdentifier>{97984675-0A9C-5393-ACC6-570F0B9AD350}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\features\hud">
+      <UniqueIdentifier>{FD87BB6E-D84D-5EE0-9862-0F2BD237AB47}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\features\misc">
+      <UniqueIdentifier>{68AB6752-562D-5152-9F46-71957E702415}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\features\preview">
+      <UniqueIdentifier>{69842A7A-8EE0-5D24-9958-A441ADFEB0C6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\features\skins">
+      <UniqueIdentifier>{14501A47-C0E0-5CDF-8665-E536932F6AFC}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\features\visuals">
+      <UniqueIdentifier>{AF74AB0E-5A0D-5816-86C3-31A1692FE935}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\menu">
+      <UniqueIdentifier>{EE3F9E93-0274-5B41-B3F9-F23D706176CA}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\menu\imgui">
+      <UniqueIdentifier>{680E07B3-E92B-5919-B698-CADFB2C9AFF1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\menu\lazyui">
+      <UniqueIdentifier>{3DF2AA6D-D731-5407-9286-FF64B6E1CB05}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\menu\resources">
+      <UniqueIdentifier>{939BBBC9-C9CB-5ABD-AB03-C1FF3ABB9B18}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\overlay">
+      <UniqueIdentifier>{0B8FE78F-72D0-5F08-8D79-BFE6E2250AB5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\sdk">
+      <UniqueIdentifier>{7B921559-1604-5657-8640-21FBEA3FA09E}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\app\preview_main.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClCompile Include="src\overlay\window.cpp">
+      <Filter>src\overlay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\overlay\scale.cpp">
+      <Filter>src\overlay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\overlay\bloom2d.cpp">
+      <Filter>src\overlay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\log.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\pattern.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\detour.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\cvar.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\config.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\camera.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\sounds.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\hud\hudsettings.cpp">
+      <Filter>src\features\hud</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\preview\model.cpp">
+      <Filter>src\features\preview</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\preview\previewasset.cpp">
+      <Filter>src\features\preview</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\layout.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\effects.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\viewmodel.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\skybox.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\worldcolor.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\removals.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\scene.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\movement.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\skins\econ.cpp">
+      <Filter>src\features\skins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\skins\vpk.cpp">
+      <Filter>src\features\skins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\skins\vpkdecode.cpp">
+      <Filter>src\features\skins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\skins\skins.cpp">
+      <Filter>src\features\skins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\visuals.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\box.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\avatars.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\skeleton.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\health.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\armor.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\name.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\flags.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\indicators.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\spectator.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\sound.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\glow.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\materials.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\chams.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\grenades.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\combat\combat.cpp">
+      <Filter>src\features\combat</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\combat\aimbot.cpp">
+      <Filter>src\features\combat</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\combat\triggerbot.cpp">
+      <Filter>src\features\combat</Filter>
+    </ClCompile>
+    <ClCompile Include="src\menu\menu.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="src\menu\fonts.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="src\menu\preview.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="src\menu\imgui\imgui.cpp">
+      <Filter>src\menu\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\menu\imgui\imgui_draw.cpp">
+      <Filter>src\menu\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\menu\imgui\imgui_tables.cpp">
+      <Filter>src\menu\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\menu\imgui\imgui_widgets.cpp">
+      <Filter>src\menu\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\menu\imgui\imgui_impl_win32.cpp">
+      <Filter>src\menu\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\menu\imgui\imgui_impl_dx11.cpp">
+      <Filter>src\menu\imgui</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\core\addresses.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\config.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\cvar.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\detour.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\log.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\pattern.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\combat\combat.h">
+      <Filter>src\features\combat</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\hud\hud.h">
+      <Filter>src\features\hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\camera.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\deatheffect.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\effects.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\movement.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\removals.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\scene.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\skybox.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\sounds.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\tracer.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\viewmodel.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\worldcolor.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\preview\model.h">
+      <Filter>src\features\preview</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\skins\econ.h">
+      <Filter>src\features\skins</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\skins\skins.h">
+      <Filter>src\features\skins</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\skins\vpk.h">
+      <Filter>src\features\skins</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\visuals\chams.h">
+      <Filter>src\features\visuals</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\visuals\glow.h">
+      <Filter>src\features\visuals</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\visuals\grenades.h">
+      <Filter>src\features\visuals</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\visuals\materials.h">
+      <Filter>src\features\visuals</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\visuals\materialtemplates.h">
+      <Filter>src\features\visuals</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\visuals\visuals.h">
+      <Filter>src\features\visuals</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\fonts.hpp">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\imgui\imconfig.h">
+      <Filter>src\menu\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\imgui\imgui.h">
+      <Filter>src\menu\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\imgui\imgui_impl_dx11.h">
+      <Filter>src\menu\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\imgui\imgui_impl_win32.h">
+      <Filter>src\menu\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\imgui\imgui_internal.h">
+      <Filter>src\menu\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\imgui\imstb_rectpack.h">
+      <Filter>src\menu\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\imgui\imstb_textedit.h">
+      <Filter>src\menu\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\imgui\imstb_truetype.h">
+      <Filter>src\menu\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\lazyui\lazyui.hpp">
+      <Filter>src\menu\lazyui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\lazyui\runtime.hpp">
+      <Filter>src\menu\lazyui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\menu.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\preview.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\resources\components.h">
+      <Filter>src\menu\resources</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\resources\faicons.h">
+      <Filter>src\menu\resources</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\resources\fonts.h">
+      <Filter>src\menu\resources</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\resources\heading.h">
+      <Filter>src\menu\resources</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\resources\logomonarch.h">
+      <Filter>src\menu\resources</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\resources\stb_image.h">
+      <Filter>src\menu\resources</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\resources\theme.h">
+      <Filter>src\menu\resources</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\resources\weaponphotos.h">
+      <Filter>src\menu\resources</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\theme.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClInclude Include="src\overlay\bloom2d.h">
+      <Filter>src\overlay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\overlay\device.h">
+      <Filter>src\overlay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\overlay\hook.h">
+      <Filter>src\overlay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\overlay\scale.h">
+      <Filter>src\overlay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\overlay\window.h">
+      <Filter>src\overlay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\sdk\offsets.h">
+      <Filter>src\sdk</Filter>
+    </ClInclude>
+    <ClInclude Include="src\sdk\schema.h">
+      <Filter>src\sdk</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

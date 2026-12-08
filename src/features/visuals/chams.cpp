@@ -276,9 +276,7 @@ void __fastcall hook(std::uintptr_t self, std::uintptr_t scene, std::uintptr_t v
     if (target->health_color && owner) {
         health_target = *target;
         const int health = visuals::rd<int>(owner + off::entity::health);
-        const ImU32 color = health > 66   ? IM_COL32(88, 220, 120, 255)
-                            : health > 33 ? IM_COL32(240, 205, 80, 255)
-                                          : IM_COL32(232, 74, 74, 255);
+        const ImU32 color = health_colour(health);
         health_target.primary.color = color;
         health_target.secondary.color = color;
         health_target.overlay.color = color;
@@ -292,6 +290,13 @@ void __fastcall hook(std::uintptr_t self, std::uintptr_t scene, std::uintptr_t v
     }
 }
 
+}
+
+std::uint32_t health_colour( int health )
+{
+    return health > 66   ? IM_COL32( 88, 220, 120, 255 )
+           : health > 33 ? IM_COL32( 240, 205, 80, 255 )
+                         : IM_COL32( 232, 74, 74, 255 );
 }
 
 void set_death_highlight(std::uintptr_t pawn, std::uint32_t color, float seconds) {

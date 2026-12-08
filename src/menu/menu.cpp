@@ -1,30 +1,30 @@
 #include "menu/menu.h"
 
-#include "menu/components.h"
-#include "menu/resources/font.h"
-#include "menu/resources/logo_monarch.h"
+#include "resources/components.h"
+#include "resources/fonts.h"
+#include "resources/logomonarch.h"
 #include "core/config.h"
-#include "menu/resources/weaponphotos.h"
-#include "menu/resources/theme.h"
-#include "menu/ui/ui.hpp"
+#include "resources/weaponphotos.h"
+#include "resources/theme.h"
+#include "overlay/device.h"
 #include "menu/preview.h"
 
 #include <d3d11.h>
 
 #define STB_IMAGE_IMPLEMENTATION
-#include "menu/resources/stb_image.h"
+#include "resources/stb_image.h"
 
 #include "features/combat/combat.h"
-#include "features/combat/penetration.h"
 #include "features/hud/hud.h"
 #include "features/misc/sounds.h"
+#include "features/misc/movement.h"
 #include "features/misc/viewmodel.h"
 #include "features/skins/econ.h"
 #include "features/skins/vpk.h"
 #include "features/skins/skins.h"
+#include "features/visuals/grenades.h"
 #include "features/visuals/materials.h"
 #include "features/visuals/visuals.h"
-#include "overlay/weather.h"
 
 #include <windows.h>
 
@@ -68,11 +68,11 @@ enum page : int
     page_items,
     page_world,
     page_view,
+    page_movement,
     page_effects,
     page_hud,
     page_skins,
     page_configs,
-    page_misc,
 };
 
 struct nav_item
@@ -90,11 +90,11 @@ const nav_item k_nav[ k_tabs ] = {
     { "items", ICON_FA_BOX, nullptr },
     { "world", ICON_FA_GLOBE, nullptr },
     { "view", ICON_FA_EYE, nullptr },
+    { "movement", ICON_FA_PLAY, nullptr },
     { "effects", ICON_FA_DOT_CIRCLE, "effects" },
     { "hud", ICON_FA_BELL, nullptr },
     { "skins", ICON_FA_PLAY, "misc" },
     { "configs", ICON_FA_SAVE, nullptr },
-    { "misc", ICON_FA_COGS, nullptr },
 };
 
 int g_page = 0;
@@ -458,7 +458,7 @@ float RowSlider( ImDrawList* dl, float x, float y, float w, const char* label, f
 
 ImTextureID upload_png( const unsigned char* data, int len )
 {
-    if ( !ui::app.device )
+    if ( !render::g_d3d.device )
         return 0;
 
     int w = 0, h = 0, channels = 0;
@@ -481,7 +481,7 @@ ImTextureID upload_png( const unsigned char* data, int len )
     data_desc.SysMemPitch = (UINT)( w * 4 );
 
     ID3D11Texture2D* texture = nullptr;
-    if ( FAILED( ui::app.device->CreateTexture2D( &desc, &data_desc, &texture ) ) )
+    if ( FAILED( render::g_d3d.device->CreateTexture2D( &desc, &data_desc, &texture ) ) )
     {
         stbi_image_free( pixels );
         return 0;
@@ -493,7 +493,7 @@ ImTextureID upload_png( const unsigned char* data, int len )
     view.Texture2D.MipLevels = 1;
 
     ID3D11ShaderResourceView* srv = nullptr;
-    ui::app.device->CreateShaderResourceView( texture, &view, &srv );
+    render::g_d3d.device->CreateShaderResourceView( texture, &view, &srv );
     texture->Release( );
     stbi_image_free( pixels );
     return (ImTextureID)(intptr_t)srv;
@@ -501,7 +501,7 @@ ImTextureID upload_png( const unsigned char* data, int len )
 
 ImTextureID upload_rgba( const unsigned char* pixels, int w, int h )
 {
-    if ( !ui::app.device || !pixels || w <= 0 || h <= 0 )
+    if ( !render::g_d3d.device || !pixels || w <= 0 || h <= 0 )
         return 0;
 
     D3D11_TEXTURE2D_DESC desc{};
@@ -519,7 +519,7 @@ ImTextureID upload_rgba( const unsigned char* pixels, int w, int h )
     data_desc.SysMemPitch = (UINT)( w * 4 );
 
     ID3D11Texture2D* texture = nullptr;
-    if ( FAILED( ui::app.device->CreateTexture2D( &desc, &data_desc, &texture ) ) )
+    if ( FAILED( render::g_d3d.device->CreateTexture2D( &desc, &data_desc, &texture ) ) )
         return 0;
 
     D3D11_SHADER_RESOURCE_VIEW_DESC view{};
@@ -528,7 +528,7 @@ ImTextureID upload_rgba( const unsigned char* pixels, int w, int h )
     view.Texture2D.MipLevels = 1;
 
     ID3D11ShaderResourceView* srv = nullptr;
-    ui::app.device->CreateShaderResourceView( texture, &view, &srv );
+    render::g_d3d.device->CreateShaderResourceView( texture, &view, &srv );
     texture->Release( );
     return (ImTextureID)(intptr_t)srv;
 }
@@ -857,7 +857,7 @@ float RowToggleColor( ImDrawList* dl, float x, float y, float w, const char* lab
     ImGui::PopID( );
     ImGui::PopID( );
 
-    if ( toggle )
+    if ( toggle && !clicked )
         value = !value;
 
     if ( clicked )
@@ -1246,6 +1246,7 @@ enum cham_tab : int
 
 const char* const k_cham_tab_names[ cham_tab_count ] = { "enemies", "allies", "local" };
 int g_cham_tab = cham_tab_enemies;
+int g_world_tab = 0;
 
 void draw_layers( column& col, vsp::visuals::cham_target& target, const char* const* names, int materials )
 {
@@ -2013,7 +2014,6 @@ const char* esp_popup_title( int key )
     case 12: return "weapon chams";
     case 13: return "grenade chams";
     case 8: return "spectators";
-    case 30: return "penetration";
     default: return "";
     }
 }
@@ -2115,18 +2115,6 @@ void draw_esp_popup( ImDrawList* dl, ImVec2 origin )
         box.sw( "defuse kit", s.flag.kit );
         box.sw( "defusing", s.flag.defusing );
         break;
-    case 30:
-    {
-        vsp::combat::penetration::settings& pen = vsp::combat::penetration::cfg( );
-        box.slider( "length", pen.length, 1.f, 30.f, "%.0f" );
-        box.slider( "thickness", pen.thickness, 0.5f, 4.f, "%.1f" );
-        box.slider( "spin", pen.spin, 0.f, 180.f, "%.0f" );
-        box.slider( "burst", pen.burst, 0.f, 1.f, "%.2f" );
-        box.slider( "burst speed", pen.burst_speed, 0.2f, 6.f, "%.1f" );
-        box.color( "can colour", pen.can_colour );
-        box.color( "blocked colour", pen.blocked_colour );
-        break;
-    }
     case 11:
     case 12:
     case 13:
@@ -2328,12 +2316,23 @@ void draw_page( ImDrawList* dl, ImVec2 origin )
         right.card( "filters", card_height( 2, 0 ) );
         right.sw( "team check", c.teamcheck );
         right.sw( "visibility check", c.vischeck );
+
+        right.gap( 12.f );
+        break;
+    }
+    case page_movement:
+    {
+        vsp::movement::settings& mv = vsp::movement::cfg( );
+
+        left.card( "movement", card_height( 2, 0 ) );
+        left.sw( "bunnyhop", mv.bhop );
+        left.key( "bhop key", mv.key, mv.mode );
         break;
     }
     case page_players:
     {
 
-        left.card( "esp", card_height( 8, 0 ) );
+        left.card( "esp", card_height( 11, 0 ) );
         left.esp( "box", s.box, 1, &s.colorbox );
         left.esp( "skeleton", s.skeleton, 2, &s.colorskeleton );
         left.esp( "health", s.health, 3 );
@@ -2342,6 +2341,9 @@ void draw_page( ImDrawList* dl, ImVec2 origin )
         left.esp( "flags", s.flags, 6, &s.colorflags );
         left.sw( "sound esp", s.sound );
         left.esp( "spectators", s.spectators, 0, &s.colorspectator );
+        left.swcolor( "head circle", s.head_circle, s.head_circle_color, 37 );
+        left.slider( "head circle size", s.head_circle_thickness, 0.5f, 4.f, "%.1f" );
+        left.sw( "avatar", s.avatar );
 
         right.card( "font", card_height( 3, 0 ) );
         right.combo( "text font", s.text_font, text_faces, 3 );
@@ -2365,36 +2367,75 @@ void draw_page( ImDrawList* dl, ImVec2 origin )
         left.sw( "weapons", s.items_weapons );
         left.sw( "grenades", s.items_grenades );
 
+        left.gap( 12.f );
+        left.card( "grenade prediction", card_height( 7, 0 ) );
+        left.sw( "enabled", vsp::grenades::cfg( ).predict );
+        left.color( "line colour", vsp::grenades::cfg( ).predict_colour );
+        left.slider( "line width", vsp::grenades::cfg( ).predict_thickness, 0.5f, 5.f, "%.1f" );
+        left.sw( "bloom", vsp::grenades::cfg( ).predict_bloom );
+        left.swcolor( "bounce dots", vsp::grenades::cfg( ).predict_bounces,
+                      vsp::grenades::cfg( ).predict_bounce_colour, 38 );
+        left.slider( "linger", vsp::grenades::cfg( ).linger, 0.f, 10.f, "%.1fs" );
+        left.sw( "local only", vsp::grenades::cfg( ).local_only );
+
         right.card( "item chams", card_height( 3, 0 ) );
         right.esp( "bomb chams", s.cham_c4.enabled, 11, &s.cham_c4.color );
         right.esp( "weapon chams", s.cham_weapon_drop.enabled, 12, &s.cham_weapon_drop.color );
         right.esp( "grenade chams", s.cham_grenade.enabled, 13, &s.cham_grenade.color );
+
+        right.gap( 12.f );
+        right.card( "item boxes", card_height( 4, 0 ) );
+        right.sw( "names", s.item_names );
+        right.swcolor( "bomb box", s.box_c4.enabled, s.box_c4.color, 26 );
+        right.swcolor( "weapon box", s.box_weapon.enabled, s.box_weapon.color, 27 );
+        right.swcolor( "grenade box", s.box_grenade.enabled, s.box_grenade.color, 28 );
         break;
     }
     case page_world:
     {
-        left.card( "world", card_height( 5, 2 ) );
-        left.swcolor( "skybox", s.world.skybox, s.world.skybox_color, 21 );
-        left.swcolor( "world color", s.world.world_color, s.world.world_tint, 22 );
-        left.slider( "tint strength", s.world.world_tint_strength, 0.f, 1.f, "%.2f" );
-        left.slider( "brightness", s.world.world_brightness, 0.f, 2.f, "%.2f" );
-        left.swcolor( "prop tint", s.world.world_props, s.world.world_props_tint, 23 );
+        static const char* const k_world_tab_names[ 3 ] = { "world", "scene", "atmosphere" };
+        draw_page_tabs( dl, origin, k_world_tab_names, 3, g_world_tab, 4300 );
+        column wl{ dl, origin.x + k_content_x, origin.y + k_header + 42.f, k_col_w };
+        column wr{ dl, origin.x + k_content_x + k_col_w + k_col_gap, origin.y + k_header + 42.f, k_col_w };
 
-        left.swcolor( "ambient color", s.world.ambient_color, s.world.ambient_tint, 24 );
-        left.swcolor( "sun color", s.world.sun_color, s.world.sun_tint, 25 );
+        if ( g_world_tab == 0 )
+        {
+            wl.card( "world", card_height( 5, 2 ) );
+            wl.swcolor( "skybox", s.world.skybox, s.world.skybox_color, 21 );
+            wl.swcolor( "world color", s.world.world_color, s.world.world_tint, 22 );
+            wl.slider( "tint strength", s.world.world_tint_strength, 0.f, 1.f, "%.2f" );
+            wl.slider( "brightness", s.world.world_brightness, 0.f, 2.f, "%.2f" );
+            wl.swcolor( "prop tint", s.world.world_props, s.world.world_props_tint, 23 );
+            wl.swcolor( "ambient color", s.world.ambient_color, s.world.ambient_tint, 24 );
+            wl.swcolor( "sun color", s.world.sun_color, s.world.sun_tint, 25 );
 
-        right.card( "removals", card_height( 11, 0 ) );
-        right.sw( "fog", s.world.remove_fog );
-        right.sw( "flash", s.world.remove_flash );
-        right.sw( "smoke", s.world.remove_smoke );
-        right.sw( "legs", s.world.remove_legs );
-        right.sw( "scope overlay", s.world.remove_scope );
-        right.sw( "crosshair", s.world.remove_crosshair );
-        right.sw( "bullet holes", s.world.remove_bullet_holes );
-        right.sw( "blood", s.world.remove_blood );
-        right.sw( "sleeves", s.world.remove_sleeves );
-        right.sw( "remove recoil", s.camera.remove_recoil );
-        right.sw( "static hands", vsp::viewmodel::cfg( ).static_hands );
+            wr.card( "removals", card_height( 10, 0 ) );
+            wr.sw( "flash", s.world.remove_flash );
+            wr.sw( "smoke", s.world.remove_smoke );
+            wr.sw( "legs", s.world.remove_legs );
+            wr.sw( "scope overlay", s.world.remove_scope );
+            wr.sw( "crosshair", s.world.remove_crosshair );
+            wr.sw( "bullet holes", s.world.remove_bullet_holes );
+            wr.sw( "blood", s.world.remove_blood );
+            wr.sw( "sleeves", s.world.remove_sleeves );
+            wr.sw( "remove recoil", s.camera.remove_recoil );
+            wr.sw( "static hands", vsp::viewmodel::cfg( ).static_hands );
+        }
+        else if ( g_world_tab == 1 )
+        {
+            wl.card( "scene", card_height( 5, 0 ) );
+            wl.swcolor( "nightmode", s.world.nightmode, s.world.nightmode_color, 34 );
+            wl.slider( "night exposure", s.world.nightmode_exposure, 0.f, 1.f, "%.2f" );
+            wl.swcolor( "fullbright", s.world.fullbright, s.world.fullbright_color, 35 );
+            wl.slider( "fullbright intensity", s.world.fullbright_intensity, 1.f, 8.f, "%.1f" );
+            wl.swcolor( "wall colour", s.world.wall_color, s.world.wall_color_value, 36 );
+        }
+        else
+        {
+            wl.card( "atmosphere", card_height( 2, 0 ) );
+            wl.sw( "frost", s.world.frost );
+            wl.slider( "frost intensity", s.world.frost_intensity, 0.f, 1.f, "%.2f" );
+        }
         break;
     }
     case page_view:
@@ -2425,17 +2466,27 @@ void draw_page( ImDrawList* dl, ImVec2 origin )
     }
     case page_effects:
     {
-        left.card( "effects", card_height( 3, 2 ) );
+        left.card( "effects", card_height( 2, 2 ) );
         left.swcolor( "hit marker", s.effects.hitmarker, s.effects.hitmarker_color, 31 );
         left.sw( "bullet impacts", s.effects.impacts );
         left.slider( "impact time", s.effects.impact_duration, 0.1f, 5.f, "%.1f" );
-        left.sw( "bullet tracers", s.effects.tracers );
-        left.slider( "tracer time", s.effects.tracer_duration, 0.1f, 5.f, "%.1f" );
 
         right.card( "death effect", card_height( 1, 2 ) );
         right.swcolor( "enabled", s.effects.death_effect, s.effects.death_color, 32 );
         right.slider( "duration", s.effects.death_duration, 0.1f, 5.f, "%.1f" );
         right.slider( "scale", s.effects.death_scale, 0.1f, 3.f, "%.2f" );
+
+        right.gap( 12.f );
+        right.card( "tracers", card_height( 4, 5 ) );
+        right.swcolor( "bullet tracers", s.effects.tracers, s.effects.tracer_color, 33 );
+        right.sw( "draw line", s.effects.tracer_line );
+        right.sw( "draw cubes", s.effects.tracer_cubes );
+        right.sw( "bloom", s.effects.tracer_bloom );
+        right.slider( "duration", s.effects.tracer_duration, 0.1f, 8.f, "%.1f" );
+        right.slider( "thickness", s.effects.tracer_thickness, 0.5f, 6.f, "%.1f" );
+        right.islider( "max count", s.effects.tracer_max, 1, 64 );
+        right.slider( "fade near", s.effects.tracer_fade_near, 0.f, 400.f, "%.0f" );
+        right.slider( "fade far", s.effects.tracer_fade_far, 10.f, 1000.f, "%.0f" );
         break;
     }
     case page_hud:
@@ -2449,13 +2500,6 @@ void draw_page( ImDrawList* dl, ImVec2 origin )
         left.sw( "bomb overlay", h.bomb );
         left.sw( "bomb damage", h.bomb_damage );
         left.slider( "scale", h.scale, 0.5f, 2.f, "%.2f" );
-
-        static const char* const pen_styles[ ] = { "cross", "dot" };
-        vsp::combat::penetration::settings& pen = vsp::combat::penetration::cfg( );
-        left.gap( 12.f );
-        left.card( "penetration", card_height( 2, 0 ) );
-        left.esp( "crosshair", pen.enabled, 30, &pen.can_colour );
-        left.combo( "style", pen.style, pen_styles, 2 );
 
         vsp::sounds::settings& snd = vsp::sounds::cfg( );
         right.card( "sounds", card_height( 4, 0 ) );
@@ -2473,22 +2517,6 @@ void draw_page( ImDrawList* dl, ImVec2 origin )
     case page_configs:
     {
         draw_config_page( dl, origin );
-        break;
-    }
-    default:
-    {
-        vsp::weather::settings& w = vsp::weather::cfg( );
-
-        left.card( "weather", card_height( 3, 2 ) );
-        left.sw( "enabled", w.enabled );
-        left.combo( "effect", w.type, vsp::weather::names( ), vsp::weather::kind_count );
-        left.slider( "intensity", w.intensity, 0.1f, 1.f, "%.2f" );
-        left.slider( "opacity", w.opacity, 0.1f, 1.f, "%.2f" );
-        left.sw( "lightning", w.lightning );
-
-        right.card( "misc", card_height( 1, 1 ) );
-        right.sw( "recoil control", s.rcs.enabled );
-        right.islider( "strength", s.rcs.strength, 1, 100 );
         break;
     }
     }
@@ -2714,6 +2742,8 @@ int tab_count( )
 
 int subtab_count( int tab )
 {
+    if ( tab == page_world )
+        return 3;
     if ( tab == page_chams )
         return cham_tab_count;
     if ( tab == page_skins )
@@ -2726,6 +2756,8 @@ void set_preview( int tab, int sub )
     if ( tab < 0 || tab >= k_tabs ) return;
     g_page = tab;
     g_drag = ImVec2( 0.f, 0.f );
+    if ( tab == page_world && sub >= 0 && sub < 3 )
+        g_world_tab = sub;
     if ( tab == page_chams && sub >= 0 && sub < cham_tab_count )
         g_cham_tab = sub;
     if ( tab == page_skins && sub >= 0 && sub < skin_tab_count )

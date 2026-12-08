@@ -2,9 +2,11 @@
 #include "core/log.h"
 
 #include <windows.h>
+#include <tlhelp32.h>
 
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace vsp::detour {
 
@@ -195,6 +197,75 @@ void write_rel32_jump(void* at, void* destination) {
     std::memcpy(bytes + 1, &value, sizeof(value));
 }
 
+struct suspended_threads {
+    std::vector<DWORD> ids{};
+
+    suspended_threads() {
+        const DWORD self = GetCurrentThreadId();
+        const DWORD process = GetCurrentProcessId();
+        HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if (snapshot == INVALID_HANDLE_VALUE) return;
+        THREADENTRY32 entry{};
+        entry.dwSize = sizeof(entry);
+        if (Thread32First(snapshot, &entry)) {
+            do {
+                if (entry.th32OwnerProcessID != process) continue;
+                if (entry.th32ThreadID == self) continue;
+                HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME, FALSE, entry.th32ThreadID);
+                if (!thread) continue;
+                if (SuspendThread(thread) != static_cast<DWORD>(-1))
+                    ids.push_back(entry.th32ThreadID);
+                CloseHandle(thread);
+            } while (Thread32Next(snapshot, &entry));
+        }
+        CloseHandle(snapshot);
+    }
+
+    ~suspended_threads() {
+        for (const DWORD id : ids) {
+            HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME, FALSE, id);
+            if (!thread) continue;
+            ResumeThread(thread);
+            CloseHandle(thread);
+        }
+    }
+};
+
+void write_abs_jump(void* at, const void* destination) {
+    auto* bytes = static_cast<std::uint8_t*>(at);
+    bytes[0] = 0xFF;
+    bytes[1] = 0x25;
+    const std::uint32_t zero = 0;
+    std::memcpy(bytes + 2, &zero, sizeof(zero));
+    const std::uint64_t address = reinterpret_cast<std::uint64_t>(destination);
+    std::memcpy(bytes + 6, &address, sizeof(address));
+}
+
+unsigned char* follow_thunks(unsigned char* target) {
+    for (int depth = 0; depth < 8 && target; ++depth) {
+        if (target[0] == 0xE9) {
+            std::int32_t rel = 0;
+            std::memcpy(&rel, target + 1, sizeof(rel));
+            target = target + 5 + rel;
+        } else if (target[0] == 0xFF && target[1] == 0x25) {
+            std::int32_t rel = 0;
+            std::memcpy(&rel, target + 2, sizeof(rel));
+            std::uintptr_t next = 0;
+            std::memcpy(&next, target + 6 + rel, sizeof(next));
+            target = reinterpret_cast<unsigned char*>(next);
+        } else {
+            break;
+        }
+    }
+    return target;
+}
+
+struct fixup {
+    int offset = 0;
+    int disp_offset = 0;
+    int length = 0;
+};
+
 }
 
 std::size_t last_length() { return 0; }
@@ -202,20 +273,18 @@ std::size_t last_length() { return 0; }
 bool install(void* target, void* hook, void** original) {
     if (!target || !hook || !original) return false;
 
-    auto* code = static_cast<unsigned char*>(target);
+    unsigned char* function = follow_thunks(static_cast<unsigned char*>(target));
+    if (!function) return false;
+
+    constexpr int k_absolute_patch = 14;
 
     int stolen = 0;
     bool rel8 = false;
-    struct fixup {
-        int offset;
-        int disp_offset;
-        int length;
-    };
     fixup fixups[16]{};
     int fixup_count = 0;
 
-    while (stolen < static_cast<int>(k_patch_size)) {
-        const decode_result step = decode(code + stolen, 16);
+    while (stolen < k_absolute_patch) {
+        const decode_result step = decode(function + stolen, 15);
         if (step.length <= 0) {
             log::write("detour: cannot decode %p prologue at +%d", target, stolen);
             return false;
@@ -232,19 +301,19 @@ bool install(void* target, void* hook, void** original) {
         return false;
     }
 
-    auto* trampoline = static_cast<unsigned char*>(allocate_near(target, 96));
+    auto* trampoline = static_cast<unsigned char*>(allocate_near(function, 96));
     if (!trampoline) {
         log::write("detour: no trampoline memory within 2 GB of %p", target);
         return false;
     }
 
-    std::memcpy(trampoline, code, static_cast<std::size_t>(stolen));
+    std::memcpy(trampoline, function, static_cast<std::size_t>(stolen));
 
     for (int i = 0; i < fixup_count; ++i) {
         const fixup& f = fixups[i];
         std::int32_t displacement = 0;
-        std::memcpy(&displacement, code + f.offset + f.disp_offset, sizeof(displacement));
-        const std::uintptr_t destination = reinterpret_cast<std::uintptr_t>(code) +
+        std::memcpy(&displacement, function + f.offset + f.disp_offset, sizeof(displacement));
+        const std::uintptr_t destination = reinterpret_cast<std::uintptr_t>(function) +
                                            static_cast<std::uintptr_t>(f.offset + f.length) +
                                            static_cast<std::intptr_t>(displacement);
         const auto moved = static_cast<std::int32_t>(
@@ -254,66 +323,35 @@ bool install(void* target, void* hook, void** original) {
         std::memcpy(trampoline + f.offset + f.disp_offset, &moved, sizeof(moved));
     }
 
-    write_rel32_jump(trampoline + stolen, code + stolen);
-    FlushInstructionCache(GetCurrentProcess(), trampoline, static_cast<SIZE_T>(stolen) + 5);
+    write_abs_jump(trampoline + stolen, function + stolen);
+    FlushInstructionCache(GetCurrentProcess(), trampoline, static_cast<SIZE_T>(stolen) + 14);
 
-    void* jump_target = hook;
-    void* relay = nullptr;
+    unsigned char patch[64]{};
+    std::memset(patch, 0x90, sizeof(patch));
+    write_abs_jump(patch, hook);
+
     {
-        const auto to_hook = reinterpret_cast<std::intptr_t>(hook) -
-                             reinterpret_cast<std::intptr_t>(code + k_patch_size);
-        if (to_hook > INT32_MAX || to_hook < INT32_MIN) {
-            relay = allocate_near(target, 32);
-            if (!relay) {
-                log::write("detour: %p is out of rel32 range and no relay memory was found",
-                           target);
-                VirtualFree(trampoline, 0, MEM_RELEASE);
-                return false;
-            }
-            auto* stub = static_cast<unsigned char*>(relay);
-            stub[0] = 0xFF;
-            stub[1] = 0x25;
-            const std::uint32_t zero = 0;
-            std::memcpy(stub + 2, &zero, sizeof(zero));
-            const std::uint64_t destination = static_cast<std::uint64_t>(
-                reinterpret_cast<std::uintptr_t>(hook));
-            std::memcpy(stub + 6, &destination, sizeof(destination));
-            FlushInstructionCache(GetCurrentProcess(), relay, 14);
-            jump_target = relay;
+
+        const suspended_threads suspended;
+
+        DWORD protection = 0;
+        if (!VirtualProtect(function, static_cast<SIZE_T>(stolen), PAGE_EXECUTE_READWRITE,
+                            &protection)) {
+            log::write("detour: VirtualProtect failed: %lu", GetLastError());
+            VirtualFree(trampoline, 0, MEM_RELEASE);
+            return false;
         }
+
+        std::memcpy(function, patch, static_cast<std::size_t>(stolen));
+
+        DWORD ignored = 0;
+        VirtualProtect(function, static_cast<SIZE_T>(stolen), protection, &ignored);
+        FlushInstructionCache(GetCurrentProcess(), function, static_cast<SIZE_T>(stolen));
     }
-
-    unsigned char patch[k_patch_size]{};
-    patch[0] = 0xE9;
-    const auto to_hook = reinterpret_cast<std::intptr_t>(jump_target) -
-                         reinterpret_cast<std::intptr_t>(code + k_patch_size);
-    const auto hook_disp = static_cast<std::int32_t>(to_hook);
-    std::memcpy(patch + 1, &hook_disp, sizeof(hook_disp));
-
-    DWORD protection = 0;
-    if (!VirtualProtect(target, static_cast<SIZE_T>(stolen), PAGE_EXECUTE_READWRITE, &protection)) {
-        log::write("detour: VirtualProtect failed: %lu", GetLastError());
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        return false;
-    }
-
-    std::memcpy(target, patch, k_patch_size);
-    if (stolen > static_cast<int>(k_patch_size)) {
-        std::memset(static_cast<unsigned char*>(target) + k_patch_size, 0x90,
-                    static_cast<std::size_t>(stolen) - k_patch_size);
-    }
-
-    DWORD ignored = 0;
-    VirtualProtect(target, static_cast<SIZE_T>(stolen), protection, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, static_cast<SIZE_T>(stolen));
 
     *original = trampoline;
-    if (relay)
-        log::write("detour: hooked %p -> %p via relay %p (stole %d bytes, trampoline %p)", target,
-                   hook, relay, stolen, trampoline);
-    else
-        log::write("detour: hooked %p -> %p (stole %d bytes, trampoline %p)", target, hook, stolen,
-                   trampoline);
+    log::write("detour: hooked %p -> %p (absolute jump, stole %d bytes, trampoline %p)", target,
+               hook, stolen, trampoline);
     return true;
 }
 

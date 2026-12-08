@@ -14,6 +14,7 @@ inline constexpr std::uintptr_t globalvars       = 0x222AAD0;
 inline constexpr std::uintptr_t gamerules        = 0x255E3F8;
 inline constexpr std::uintptr_t input            = 0x2574560;
 inline constexpr std::uintptr_t weaponC4         = 0x24C2C00;
+inline constexpr std::uintptr_t phys2world       = 0x2221B10;
 }
 
 namespace engine {
@@ -133,6 +134,7 @@ inline constexpr std::uintptr_t target = 0x4C;
 }
 
 namespace controller {
+inline constexpr std::uintptr_t steamid    = 0x788;
 inline constexpr std::uintptr_t name       = 0x878;
 inline constexpr std::uintptr_t rawname    = 0x6FC;
 inline constexpr std::uintptr_t playerpawn = 0x92C;

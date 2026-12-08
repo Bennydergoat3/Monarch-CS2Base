@@ -14,12 +14,6 @@ namespace vsp::misc {
 
 namespace {
 
-using prepare_fn = float(__fastcall*)(std::uintptr_t, void*, float);
-
-prepare_fn g_original = nullptr;
-bool g_installed = false;
-bool g_attempted = false;
-
 using legs_fn = std::uintptr_t(__fastcall*)(std::uintptr_t, std::uintptr_t, std::uintptr_t,
                                             std::uintptr_t, std::uintptr_t);
 legs_fn g_legs_original = nullptr;
@@ -77,41 +71,6 @@ void strip_smoke(std::uintptr_t system) {
     }
 }
 
-constexpr std::uintptr_t k_param_count = 0x18;
-constexpr std::uintptr_t k_param_array = 0x20;
-constexpr std::uintptr_t k_param_stride = 0x40;
-constexpr std::uintptr_t k_param_name = 0x28;
-
-void strip_fog(std::uintptr_t material) {
-    const std::uintptr_t parameters = visuals::rd<std::uintptr_t>(material + k_param_array);
-    if (!parameters) return;
-
-    const std::uint32_t count = visuals::rd<std::uint32_t>(material + k_param_count);
-    if (!count || count > 512) return;
-
-    for (std::uint32_t i = 0; i < count; ++i) {
-        const std::uintptr_t parameter = parameters + i * k_param_stride;
-        const char* name = visuals::rd<const char*>(parameter + k_param_name);
-        if (!name) continue;
-
-        const bool fog = std::strcmp(name, "g_flBrightnessExposureBias") == 0 ||
-                         std::strcmp(name, "g_flRenderOnlyExposureBias") == 0;
-        if (fog) {
-            const float bias = -6.0f;
-            visuals::write_bytes(parameter, &bias, sizeof(bias));
-            continue;
-        }
-
-    }
-}
-
-float __fastcall hook(std::uintptr_t material, void* a2, float a3) {
-    if (material && visuals::cfg().world.remove_fog) {
-        strip_fog(material);
-    }
-    return g_original ? g_original(material, a2, a3) : 0.0f;
-}
-
 std::uintptr_t __fastcall legs_hook(std::uintptr_t a1, std::uintptr_t a2, std::uintptr_t a3,
                                     std::uintptr_t a4, std::uintptr_t a5) {
     if (visuals::cfg().world.remove_legs) return 0;
@@ -160,31 +119,6 @@ void tick_removals() {
     }
 
     if (world.remove_smoke && st.system) strip_smoke(st.system);
-}
-
-bool install_removals() {
-    if (g_installed) return true;
-    if (g_attempted) return false;
-    if (!pattern::module_base("materialsystem2.dll")) return false;
-    g_attempted = true;
-
-    const std::uintptr_t target = pattern::find("materialsystem2.dll", addr::preparematerial);
-    if (!target) {
-        log::write("removals: PrepareSceneMaterial signature not found");
-        return false;
-    }
-
-    void* original = nullptr;
-    if (!detour::install(reinterpret_cast<void*>(target), reinterpret_cast<void*>(&hook),
-                         &original)) {
-        log::write("removals: PrepareSceneMaterial detour refused");
-        return false;
-    }
-
-    g_original = reinterpret_cast<prepare_fn>(original);
-    g_installed = true;
-    log::write("removals: PrepareSceneMaterial hooked at %p", reinterpret_cast<void*>(target));
-    return true;
 }
 
 bool install_legs_removal() {

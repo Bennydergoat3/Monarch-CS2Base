@@ -2,14 +2,13 @@
 
 #include "core/log.h"
 #include "features/combat/combat.h"
-#include "features/combat/penetration.h"
 #include "features/hud/hud.h"
 #include "features/misc/sounds.h"
+#include "features/misc/movement.h"
 #include "features/misc/viewmodel.h"
 #include "features/skins/skins.h"
 #include "features/visuals/grenades.h"
 #include "features/visuals/visuals.h"
-#include "overlay/weather.h"
 
 #include <windows.h>
 
@@ -21,7 +20,7 @@ namespace vsp::config {
 namespace {
 
 constexpr std::uint32_t k_magic = 0x46434E4D;
-constexpr std::uint32_t k_version = 13;
+constexpr std::uint32_t k_version = 30;
 constexpr int k_max_name = 40;
 
 struct snapshot {
@@ -34,10 +33,9 @@ struct snapshot {
     viewmodel::settings viewmodel{};
     combat::settings combat{};
     hud::settings hud{};
-    combat::penetration::settings penetration{};
     sounds::settings sounds{};
-    weather::settings weather{};
     grenades::settings grenades{};
+    movement::settings movement{};
 };
 
 std::wstring g_dir;
@@ -139,10 +137,9 @@ snapshot capture() {
     s.viewmodel = viewmodel::cfg();
     s.combat = combat::cfg();
     s.hud = hud::cfg();
-    s.penetration = combat::penetration::cfg();
     s.sounds = sounds::cfg();
-    s.weather = weather::cfg();
     s.grenades = grenades::cfg();
+    s.movement = movement::cfg();
     return s;
 }
 
@@ -152,10 +149,9 @@ void apply(const snapshot& s) {
     viewmodel::cfg() = s.viewmodel;
     combat::cfg() = s.combat;
     hud::cfg() = s.hud;
-    combat::penetration::cfg() = s.penetration;
     sounds::cfg() = s.sounds;
-    weather::cfg() = s.weather;
     grenades::cfg() = s.grenades;
+    movement::cfg() = s.movement;
 }
 
 }

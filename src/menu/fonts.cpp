@@ -39,6 +39,8 @@ ImFont* load_slot( float size )
         ImFontConfig cfg;
         cfg.OversampleH = 2;
         cfg.OversampleV = 2;
+
+        cfg.RasterizerDensity = 4.0f;
         if ( ImFont* font = io.Fonts->AddFontFromFileTTF( path, size, &cfg, ascii ) )
             return font;
     }

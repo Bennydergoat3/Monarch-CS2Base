@@ -11,6 +11,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -47,7 +48,8 @@ void* g_listener_vtable[3]{};
 
 struct shot_line {
     visuals::vec3 start{};
-    visuals::vec3 end{};
+    visuals::vec3 impact[ 8 ]{};
+    int impact_count = 0;
     float time = 0.0f;
 };
 
@@ -57,7 +59,7 @@ struct impact_t {
 };
 
 constexpr int k_max_buffered = 16;
-constexpr int k_max_lines = 32;
+constexpr int k_max_tracers = 64;
 constexpr int k_max_impacts = 64;
 
 impact_t g_buffered[k_max_buffered]{};
@@ -65,8 +67,8 @@ int g_buffered_count = 0;
 visuals::vec3 g_eye{};
 float g_buffered_time = -1.0f;
 
-shot_line g_lines[k_max_lines]{};
-int g_line_count = 0;
+shot_line g_tracers[k_max_tracers]{};
+int g_tracer_count = 0;
 
 impact_t g_impacts[k_max_impacts]{};
 int g_impact_count = 0;
@@ -119,12 +121,20 @@ float dot(const visuals::vec3& a, const visuals::vec3& b) {
 
 float length(const visuals::vec3& v) { return std::sqrt(dot(v, v)); }
 
-void push_line(const visuals::vec3& start, const visuals::vec3& end, float time) {
-    if (g_line_count >= k_max_lines) {
-        std::memmove(&g_lines[0], &g_lines[1], sizeof(shot_line) * (k_max_lines - 1));
-        --g_line_count;
+void push_tracer(const visuals::vec3& start, const visuals::vec3* impacts, int count,
+                 float time) {
+    const int limit = std::clamp(visuals::cfg().effects.tracer_max, 1, k_max_tracers);
+    while (g_tracer_count >= limit) {
+        std::memmove(&g_tracers[0], &g_tracers[1], sizeof(shot_line) * (k_max_tracers - 1));
+        --g_tracer_count;
     }
-    g_lines[g_line_count++] = shot_line{ start, end, time };
+
+    shot_line& shot = g_tracers[g_tracer_count++];
+    shot = shot_line{};
+    shot.start = start;
+    shot.time = time;
+    shot.impact_count = count > 8 ? 8 : (count < 0 ? 0 : count);
+    for (int i = 0; i < shot.impact_count; ++i) shot.impact[i] = impacts[i];
 }
 
 void push_impact(const visuals::vec3& position, float time) {
@@ -147,19 +157,22 @@ void flush() {
 
     const visuals::vec3 dir{ ray.x / ray_len, ray.y / ray_len, ray.z / ray_len };
 
-    for (int i = 0; i < g_buffered_count; ++i) {
+    visuals::vec3 corrected[8]{};
+    int corrected_count = 0;
+    for (int i = 0; i < g_buffered_count && corrected_count < 8; ++i) {
         const visuals::vec3 to{ g_buffered[i].position.x - g_eye.x,
                                 g_buffered[i].position.y - g_eye.y,
                                 g_buffered[i].position.z - g_eye.z };
         const float proj = dot(to, dir);
         const float along = proj > 0.0f ? proj : 0.0f;
-        const visuals::vec3 corrected{ g_eye.x + dir.x * along, g_eye.y + dir.y * along,
-                                       g_eye.z + dir.z * along };
+        const visuals::vec3 point{ g_eye.x + dir.x * along, g_eye.y + dir.y * along,
+                                   g_eye.z + dir.z * along };
 
-        if (cfg.impacts) push_impact(corrected, g_buffered_time);
+        if (cfg.impacts) push_impact(point, g_buffered_time);
+        corrected[corrected_count++] = point;
     }
 
-    if (cfg.tracers) push_line(g_eye, final_pos, g_buffered_time);
+    if (cfg.tracers && corrected_count) push_tracer(g_eye, corrected, corrected_count, g_buffered_time);
 }
 
 void on_bullet_impact(void* event_address) {
@@ -444,28 +457,150 @@ ImU32 scaled(ImU32 color, float factor) {
 void draw_tracers(ImDrawList* dl, const visuals::scene_state& st,
                   const visuals::effects_settings& cfg, float time) {
     const float duration = cfg.tracer_duration > 0.05f ? cfg.tracer_duration : 0.05f;
+    const float thickness = cfg.tracer_thickness > 0.5f ? cfg.tracer_thickness : 1.5f;
+    const float near_fade = cfg.tracer_fade_near;
+    const float far_fade = cfg.tracer_fade_far > near_fade + 1.0f
+        ? cfg.tracer_fade_far : near_fade + 1.0f;
+
+    visuals::vec3 camera{};
+    (void)local_eye(camera);
+
+    static constexpr int faces[6][4]{
+        { 0, 4, 6, 2 }, { 1, 3, 7, 5 }, { 0, 1, 5, 4 },
+        { 2, 6, 7, 3 }, { 0, 2, 3, 1 }, { 4, 5, 7, 6 },
+    };
+    static constexpr int edges[12][2]{
+        { 0, 1 }, { 0, 2 }, { 0, 4 }, { 1, 3 }, { 1, 5 }, { 2, 3 },
+        { 2, 6 }, { 3, 7 }, { 4, 5 }, { 4, 6 }, { 5, 7 }, { 6, 7 },
+    };
+
+    const auto clip_line = [&](const visuals::vec3& a, const visuals::vec3& b,
+                               ImVec2& s0, ImVec2& s1) -> bool {
+        const visuals::matrix& v = st.view;
+        const auto tf = [&](const visuals::vec3& p, float& x, float& y, float& w) {
+            x = v.m[0] * p.x + v.m[1] * p.y + v.m[2] * p.z + v.m[3];
+            y = v.m[4] * p.x + v.m[5] * p.y + v.m[6] * p.z + v.m[7];
+            w = v.m[12] * p.x + v.m[13] * p.y + v.m[14] * p.z + v.m[15];
+        };
+        float x0 = 0.f, y0 = 0.f, w0 = 0.f, x1 = 0.f, y1 = 0.f, w1 = 0.f;
+        tf(a, x0, y0, w0);
+        tf(b, x1, y1, w1);
+        if (w0 < 0.01f && w1 < 0.01f) return false;
+        if (w0 < 0.01f) {
+            const float t = (0.01f - w0) / (w1 - w0);
+            x0 += t * (x1 - x0); y0 += t * (y1 - y0); w0 = 0.01f;
+        } else if (w1 < 0.01f) {
+            const float t = (0.01f - w1) / (w0 - w1);
+            x1 += t * (x0 - x1); y1 += t * (y0 - y1); w1 = 0.01f;
+        }
+        const ImVec2 size = ImGui::GetIO().DisplaySize;
+        s0 = ImVec2(size.x * 0.5f * (1.f + x0 / w0), size.y * 0.5f * (1.f - y0 / w0));
+        s1 = ImVec2(size.x * 0.5f * (1.f + x1 / w1), size.y * 0.5f * (1.f - y1 / w1));
+        return true;
+    };
 
     int write = 0;
-    for (int i = 0; i < g_line_count; ++i) {
-        const float elapsed = time - g_lines[i].time;
+    for (int i = 0; i < g_tracer_count; ++i) {
+        const float elapsed = time - g_tracers[i].time;
         if (elapsed < 0.0f || elapsed > duration) continue;
-        g_lines[write++] = g_lines[i];
+        g_tracers[write++] = g_tracers[i];
 
-        const float fade = 1.0f - elapsed / duration;
-        const ImU32 color = scaled(cfg.tracer_color, fade);
+        const shot_line& shot = g_tracers[write - 1];
+        const float fade = std::pow(std::clamp(1.0f - elapsed / duration, 0.0f, 1.0f), 2.0f);
+        const ImU32 base = scaled(cfg.tracer_color, fade);
+        const int base_alpha = static_cast<int>((base >> 24) & 0xFFu);
+        if (base_alpha <= 0) continue;
 
-        ImVec2 from{};
-        if (!visuals::world_to_screen(st.view, g_lines[i].start, from)) {
-            const ImVec2 size = ImGui::GetIO().DisplaySize;
-            from = ImVec2(size.x * 0.5f, size.y * 0.5f);
+        if (cfg.tracer_cubes) {
+            for (int k = 0; k < shot.impact_count; ++k) {
+                const visuals::vec3& hole = shot.impact[k];
+                ImVec2 screen[8]{};
+                bool visible = true;
+                for (int c = 0; c < 8 && visible; ++c) {
+                    const visuals::vec3 corner{
+                        hole.x + ((c & 1) ? cfg.tracer_cube_half : -cfg.tracer_cube_half),
+                        hole.y + ((c & 2) ? cfg.tracer_cube_half : -cfg.tracer_cube_half),
+                        hole.z + ((c & 4) ? cfg.tracer_cube_half : -cfg.tracer_cube_half),
+                    };
+                    visible = visuals::world_to_screen(st.view, corner, screen[c]);
+                }
+                if (!visible) continue;
+
+                const int face_alpha = static_cast<int>(std::clamp(
+                    cfg.tracer_cube_face_alpha * fade, 0.0f, 255.0f));
+                const int edge_alpha = static_cast<int>(std::clamp(
+                    static_cast<float>((cfg.tracer_cube_edge >> 24) & 0xFFu) * fade, 0.0f, 255.0f));
+                const ImU32 face_color = (cfg.tracer_cube_edge & 0x00FFFFFFu)
+                    | (static_cast<ImU32>(face_alpha) << 24);
+                const ImU32 edge_color = (cfg.tracer_cube_edge & 0x00FFFFFFu)
+                    | (static_cast<ImU32>(edge_alpha) << 24);
+                const float edge_thickness = std::clamp(cfg.tracer_thickness * 0.75f, 1.0f, 3.0f);
+
+                if (face_alpha > 0) {
+                    const int front[3]{
+                        camera.x >= hole.x ? 1 : 0,
+                        camera.y >= hole.y ? 3 : 2,
+                        camera.z >= hole.z ? 5 : 4 };
+                    for (const int face : front) {
+                        const ImVec2 quad[4]{ screen[faces[face][0]], screen[faces[face][1]],
+                                              screen[faces[face][2]], screen[faces[face][3]] };
+                        dl->AddConvexPolyFilled(quad, 4, face_color);
+                    }
+                }
+                for (const auto& edge : edges)
+                    dl->AddLine(screen[edge[0]], screen[edge[1]], edge_color, edge_thickness);
+            }
         }
 
-        ImVec2 to{};
-        if (!visuals::world_to_screen(st.view, g_lines[i].end, to)) continue;
+        if (cfg.tracer_line) {
+            int furthest = 0;
+            float best = -1.0f;
+            for (int k = 0; k < shot.impact_count; ++k) {
+                const float dx = shot.impact[k].x - shot.start.x;
+                const float dy = shot.impact[k].y - shot.start.y;
+                const float dz = shot.impact[k].z - shot.start.z;
+                const float d = dx * dx + dy * dy + dz * dz;
+                if (d > best) { best = d; furthest = k; }
+            }
+            if (shot.impact_count == 0 || best <= 1.0f) continue;
 
-        dl->AddLine(from, to, color, 1.5f);
+            const visuals::vec3& end = shot.impact[furthest];
+            constexpr int steps = 24;
+            visuals::vec3 prev = shot.start;
+            for (int s = 1; s <= steps; ++s) {
+                const float t = static_cast<float>(s) / static_cast<float>(steps);
+                const visuals::vec3 cur{
+                    shot.start.x + (end.x - shot.start.x) * t,
+                    shot.start.y + (end.y - shot.start.y) * t,
+                    shot.start.z + (end.z - shot.start.z) * t };
+
+                const float mx = (prev.x + cur.x) * 0.5f - camera.x;
+                const float my = (prev.y + cur.y) * 0.5f - camera.y;
+                const float mz = (prev.z + cur.z) * 0.5f - camera.z;
+                const float distance = std::sqrt(mx * mx + my * my + mz * mz);
+                const float k = std::clamp((distance - near_fade) / (far_fade - near_fade),
+                                           0.0f, 1.0f);
+                const int alpha = static_cast<int>(static_cast<float>(base_alpha) * k);
+
+                if (alpha > 0) {
+                    ImVec2 s0{};
+                    ImVec2 s1{};
+                    if (clip_line(prev, cur, s0, s1)) {
+                        if (cfg.tracer_bloom) {
+                            const ImU32 glow = (base & 0x00FFFFFFu)
+                                | (static_cast<ImU32>(alpha / 2) << 24);
+                            dl->AddLine(s0, s1, glow, thickness * 2.5f);
+                        }
+                        const ImU32 segment = (base & 0x00FFFFFFu)
+                            | (static_cast<ImU32>(alpha) << 24);
+                        dl->AddLine(s0, s1, segment, thickness);
+                    }
+                }
+                prev = cur;
+            }
+        }
     }
-    g_line_count = write;
+    g_tracer_count = write;
 }
 
 void draw_impacts(ImDrawList* dl, const visuals::scene_state& st,

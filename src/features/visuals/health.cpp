@@ -1,5 +1,6 @@
 #include "features/visuals/visuals.h"
 
+#include "overlay/scale.h"
 #include "menu/theme.h"
 
 #include <algorithm>
@@ -12,7 +13,7 @@ ImVec4 draw_health(const player& p, ImDrawList* target) {
     if (!s.health) return ImVec4{ 0.f, 0.f, 0.f, 0.f };
     ImDrawList* dl = target ? target : ImGui::GetBackgroundDrawList();
 
-    const float thickness = std::max(1.0f, s.health_thickness);
+    const float thickness = std::max(1.0f, scale::px(s.health_thickness));
     const esp_bar_geometry bar = esp_bar_rect(p, s.health_side, thickness, 0.0f);
     const bool vertical = bar.side == esp_side_left || bar.side == esp_side_right;
 
@@ -30,9 +31,10 @@ ImVec4 draw_health(const player& p, ImDrawList* target) {
         fill_max.x = bar.min.x + w * clamped;
     }
 
-    dl->AddRect(ImVec2(bar.min.x - 1.0f, bar.min.y - 1.0f),
-                ImVec2(bar.max.x + 1.0f, bar.max.y + 1.0f), IM_COL32(0, 0, 0, 190), 0.0f,
-                0, 2.0f);
+    const float edge = scale::px(1.0f);
+    dl->AddRect(ImVec2(bar.min.x - edge, bar.min.y - edge),
+                ImVec2(bar.max.x + edge, bar.max.y + edge), IM_COL32(0, 0, 0, 190), 0.0f,
+                0, scale::px(2.0f));
 
     if (s.health_gradient)
         dl->AddRectFilledMultiColor(fill_min, fill_max, s.colorhealth, s.colorhealth,
@@ -48,16 +50,18 @@ ImVec4 draw_health(const player& p, ImDrawList* target) {
 
         if (vertical) {
             const float mid = (bar.min.y + bar.max.y) * 0.5f - size.y * 0.5f;
-            at = ImVec2(bar.side == esp_side_left ? bar.min.x - 5.0f - size.x : bar.max.x + 5.0f,
+            at = ImVec2(bar.side == esp_side_left ? bar.min.x - scale::px(5.0f) - size.x
+                                                  : bar.max.x + scale::px(5.0f),
                         mid);
         } else {
             at = ImVec2((bar.min.x + bar.max.x) * 0.5f - size.x * 0.5f,
-                        bar.side == esp_side_top ? bar.min.y - size.y - 2.0f : bar.max.y + 2.0f);
+                        bar.side == esp_side_top ? bar.min.y - size.y - scale::px(2.0f)
+                                                 : bar.max.y + scale::px(2.0f));
         }
         text(dl, at, s.colorhealth, buffer);
     }
 
-    return ImVec4{ bar.min.x - 1.0f, bar.min.y - 1.0f, bar.max.x + 1.0f, bar.max.y + 1.0f };
+    return ImVec4{ bar.min.x - edge, bar.min.y - edge, bar.max.x + edge, bar.max.y + edge };
 }
 
 }

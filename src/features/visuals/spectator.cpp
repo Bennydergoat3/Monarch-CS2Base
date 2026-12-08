@@ -1,6 +1,7 @@
 #include "features/visuals/visuals.h"
 
 #include "sdk/offsets.h"
+#include "overlay/scale.h"
 #include "menu/theme.h"
 
 #include <windows.h>
@@ -12,7 +13,7 @@ void draw_spectators(const world& w) {
     if (!local) return;
 
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    float y = 12.0f;
+    float y = scale::px(12.0f);
 
     for (int index = 1; index <= 64; ++index) {
         const cached_info info = cached_at(index);
@@ -26,9 +27,9 @@ void draw_spectators(const world& w) {
 
         char line[96]{};
         wsprintfA(line, "spectating: %s", info.name);
-        text(dl, ImVec2(14.0f, y), cfg().colorspectator, line);
-        y += 12.0f;
-        if (y > 100.0f) break;
+        text(dl, ImVec2(scale::px(14.0f), y), cfg().colorspectator, line);
+        y += scale::px(12.0f);
+        if (y > scale::px(100.0f)) break;
     }
 }
 

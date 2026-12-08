@@ -1,9 +1,12 @@
 #include "features/visuals/visuals.h"
 
+#include "overlay/bloom2d.h"
+
 #include "core/log.h"
 #include "features/misc/effects.h"
 #include "features/misc/removals.h"
 #include "features/misc/worldcolor.h"
+#include "features/misc/scene.h"
 #include "features/misc/viewmodel.h"
 #include "features/skins/econ.h"
 #include "features/skins/skins.h"
@@ -11,6 +14,7 @@
 #include "features/visuals/grenades.h"
 #include "features/visuals/glow.h"
 #include "sdk/offsets.h"
+#include "overlay/scale.h"
 #include "menu/fonts.hpp"
 #include "menu/theme.h"
 
@@ -170,36 +174,80 @@ ImFont* esp_font() {
     return font ? font : ImGui::GetFont();
 }
 
+namespace {
+
+bool g_preview_text = false;
+
+float preview_text_floor(float size) {
+
+    const float floor = 13.0f;
+    if (!g_preview_text) return size;
+    return size * 1.3f < floor ? floor : size * 1.3f;
+}
+
+}
+
+void esp_set_preview(bool value) { g_preview_text = value; }
+
+static float esp_text_size_px() {
+    const float size = preview_text_floor(
+        scale::px(cfg().text_size < 6.0f ? 6.0f : cfg().text_size) * esp_text_scale());
+    return size < 1.0f ? 1.0f : std::roundf(size);
+}
+
 ImVec2 text_size(const char* value) {
+    if (!value || !*value) return ImVec2{};
     ImFont* font = esp_font();
-    const float size = cfg().text_size < 6.0f ? 6.0f : cfg().text_size;
-    if (font) return font->CalcTextSizeA(size, FLT_MAX, 0.0f, value);
-    return ImGui::CalcTextSize(value);
+    const float size = esp_text_size_px();
+    ImVec2 out = font ? font->CalcTextSizeA(size, FLT_MAX, 0.0f, value)
+                      : ImGui::CalcTextSize(value);
+
+    if (cfg().text_outline || g_preview_text) {
+        out.x += 2.0f;
+        out.y += 2.0f;
+    }
+    return out;
 }
 
 float text_height() {
-    return (cfg().text_size < 6.0f ? 6.0f : cfg().text_size) + 2.0f;
+    const float size = preview_text_floor(
+        scale::px((cfg().text_size < 6.0f ? 6.0f : cfg().text_size) + 2.0f) * esp_text_scale());
+    const float rounded = size < 1.0f ? 1.0f : std::roundf(size);
+    return (cfg().text_outline || g_preview_text) ? rounded + 2.0f : rounded;
 }
 
 void text(ImDrawList* dl, ImVec2 pos, ImU32 color, const char* value) {
+    if (!dl || !value || !*value) return;
     ImFont* font = esp_font();
-    const float size = cfg().text_size < 6.0f ? 6.0f : cfg().text_size;
+    const float size = esp_text_size_px();
+
+    const ImVec2 anchored{ std::floorf(pos.x), std::floorf(pos.y) };
 
     const auto draw = [&](ImVec2 at, ImU32 col) {
-        if (font) dl->AddText(font, size, at, col, value);
-        else dl->AddText(at, col, value);
+        ImVec2 pixel{ at.x, at.y };
+        if (font) dl->AddText(font, size, pixel, col, value);
+        else dl->AddText(pixel, col, value);
     };
 
-    if (cfg().text_outline) {
-        for (int dx = -1; dx <= 1; ++dx)
-            for (int dy = -1; dy <= 1; ++dy)
-                if (dx || dy)
-                    draw(ImVec2(pos.x + static_cast<float>(dx), pos.y + static_cast<float>(dy)), IM_COL32(0, 0, 0, 255));
-    } else {
-        draw(ImVec2(pos.x + 1.0f, pos.y + 1.0f), IM_COL32(0, 0, 0, 255));
+    const int alpha = static_cast<int>((color >> IM_COL32_A_SHIFT) & 0xFF);
+    const bool outline = cfg().text_outline || g_preview_text;
+    if (alpha > 0 && outline) {
+
+        float ring = (size - 7.0f) / 9.0f;
+        ring = ring < 0.45f ? 0.45f : ring > 1.0f ? 1.0f : ring;
+
+        if (g_preview_text) ring = 1.0f;
+        const ImU32 ring_colour = IM_COL32(0, 0, 0, static_cast<int>(alpha * ring));
+        draw(ImVec2(anchored.x - 1.0f, anchored.y), ring_colour);
+        draw(ImVec2(anchored.x + 1.0f, anchored.y), ring_colour);
+        draw(ImVec2(anchored.x, anchored.y - 1.0f), ring_colour);
+        draw(ImVec2(anchored.x, anchored.y + 1.0f), ring_colour);
+    } else if (alpha > 0) {
+        draw(ImVec2(anchored.x + 1.0f, anchored.y + 1.0f),
+             IM_COL32(0, 0, 0, alpha * 3 / 5));
     }
 
-    draw(pos, color);
+    draw(anchored, color);
 }
 
 settings& cfg() {
@@ -381,21 +429,26 @@ void draw_world_items() {
 
         bool on = false;
         cham_layer layer{};
+        item_box box{};
         const char* label = "";
         if (item.kind == 0) {
             on = s.items_c4;
             layer = s.cham_c4;
+            box = s.box_c4;
             label = "c4";
         } else if (item.kind == 1) {
             on = s.items_weapons;
             layer = s.cham_weapon_drop;
+            box = s.box_weapon;
             label = weapon_label(item.def);
         } else {
             on = s.items_grenades;
             layer = s.cham_grenade;
+            box = s.box_grenade;
             label = grenade_label(item.def);
         }
-        if (!on) continue;
+        const bool show_name = on || s.item_names;
+        if (!show_name && !box.enabled) continue;
 
         vec3 mins = item.mins;
         vec3 maxs = item.maxs;
@@ -435,17 +488,28 @@ void draw_world_items() {
         ImU32 colour = layer.color;
         if ((colour & 0xFF000000u) < 0x60000000u) colour |= 0xC0000000u;
 
+        ImU32 box_colour = box.color;
+        if ((box_colour & 0xFF000000u) < 0x60000000u) box_colour |= 0xC0000000u;
+
         static const int edges[12][2] = { { 0, 1 }, { 1, 3 }, { 3, 2 }, { 2, 0 }, { 4, 5 }, { 5, 7 },
                                           { 7, 6 }, { 6, 4 }, { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 7 } };
-        for (const auto& edge : edges)
-            if (valid[edge[0]] && valid[edge[1]])
-                dl->AddLine(corner[edge[0]], corner[edge[1]], IM_COL32(0, 0, 0, 190), 3.0f);
-        for (const auto& edge : edges)
-            if (valid[edge[0]] && valid[edge[1]])
-                dl->AddLine(corner[edge[0]], corner[edge[1]], colour, 1.4f);
+
+        if (box.enabled) {
+            for (const auto& edge : edges)
+                if (valid[edge[0]] && valid[edge[1]])
+                    dl->AddLine(corner[edge[0]], corner[edge[1]], IM_COL32(0, 0, 0, 190),
+                                scale::px_min(3.0f));
+            for (const auto& edge : edges)
+                if (valid[edge[0]] && valid[edge[1]])
+                    dl->AddLine(corner[edge[0]], corner[edge[1]], box_colour,
+                                scale::px_min(1.4f));
+        }
+
+        if (!show_name) continue;
 
         const ImVec2 size = text_size(label);
-        text(dl, ImVec2(centre_x - size.x * 0.5f, top_y - size.y - 3.0f), colour, label);
+        text(dl, ImVec2(centre_x - size.x * 0.5f, top_y - size.y - scale::px(3.0f)), colour,
+             label);
     }
 }
 
@@ -488,6 +552,7 @@ void render() {
     QueryPerformanceFrequency(&frequency);
     QueryPerformanceCounter(&start);
 
+    esp_set_text_scale(1.0f);
     collect_world_items();
 
     const DWORD now = GetTickCount();
@@ -530,6 +595,9 @@ void render() {
             std::memcpy(p.name, entry.name, sizeof(p.name));
             p.hasname = true;
         }
+        p.steamid = entry.controller
+                        ? rd<std::uint64_t>(entry.controller + off::controller::steamid)
+                        : 0;
         p.health = health;
         p.armor = rd<int>(pawn + off::pawn::armorvalue);
         p.team = team;
@@ -574,16 +642,21 @@ void render() {
 
         float foot_y = lfoot_screen.y > rfoot_screen.y ? lfoot_screen.y : rfoot_screen.y;
         if (ground_screen.y > foot_y) foot_y = ground_screen.y;
-        foot_y += 2.0f;
+        foot_y += scale::px(2.0f);
         p.top = head_screen;
         p.feet = ImVec2(head_screen.x, foot_y);
 
         p.height = p.feet.y - p.top.y;
-        if (p.height < 4.0f || p.height > 1200.0f) continue;
+        if (p.height < scale::px(4.0f) || p.height > scale::px(1200.0f)) continue;
         p.width = p.height * 0.7f;
         p.onscreen = true;
 
         ++drawn;
+
+        float factor = p.height / scale::px(170.0f);
+        if (factor < 0.9f) factor = 0.9f;
+        if (factor > 1.15f) factor = 1.15f;
+        esp_set_text_scale(factor);
 
         esp_reset_text_slots();
         if (s.box) draw_box(p);
@@ -592,13 +665,21 @@ void render() {
         if (s.armor) draw_armor(p);
         if (s.name) draw_name(p);
         if (s.flags) draw_flags(p);
+        if (s.head_circle && p.hasbones) draw_head_circle(p);
+        if (s.avatar) {
+            avatar_request(p.steamid);
+            draw_avatar(p);
+        }
         if (s.defusing || s.planting || s.reloading) draw_indicators(p);
         if (s.sound) sound_tick(p);
     }
 
+    esp_set_text_scale(1.0f);
     if (s.spectators) draw_spectators(w);
     draw_world_items();
+    bloom2d::begin_frame(true);
     grenades::render();
+    grenades::on_render();
 
     chams::update_targets();
     ::vsp::misc::tick_removals();

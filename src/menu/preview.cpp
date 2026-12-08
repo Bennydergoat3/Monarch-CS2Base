@@ -1,8 +1,11 @@
 #include "menu/preview.h"
+#include "overlay/scale.h"
 
 #include "features/preview/model.h"
 #include "features/visuals/visuals.h"
-#include "menu/ui/ui.hpp"
+#include "features/visuals/chams.h"
+#include "features/visuals/materials.h"
+#include "overlay/device.h"
 
 #include <d3d11.h>
 
@@ -25,6 +28,7 @@ constexpr float k_header = 44.f;
 constexpr float k_pad = 12.f;
 constexpr float k_footer = 22.f;
 constexpr int k_tex_width = 340;
+constexpr int k_preview_health = 74;
 
 vsp::preview::scene g_scene;
 vsp::preview::scene::frame g_frame;
@@ -36,6 +40,7 @@ int g_tex_w = 0;
 int g_tex_h = 0;
 float g_yaw = 0.55f;
 float g_uploaded_yaw = 1.0e9f;
+std::uint64_t g_uploaded_style = 0;
 std::vector<std::uint32_t> g_pixels;
 
 float g_crop[ 4 ]{};
@@ -102,7 +107,7 @@ bool ensure_texture( int width, int height )
 
     release_texture( );
 
-    if ( !ui::app.device || width <= 0 || height <= 0 )
+    if ( !render::g_d3d.device || width <= 0 || height <= 0 )
         return false;
 
     D3D11_TEXTURE2D_DESC desc{};
@@ -116,7 +121,7 @@ bool ensure_texture( int width, int height )
     desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
     desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 
-    if ( FAILED( ui::app.device->CreateTexture2D( &desc, nullptr, &g_texture ) ) )
+    if ( FAILED( render::g_d3d.device->CreateTexture2D( &desc, nullptr, &g_texture ) ) )
     {
         g_texture = nullptr;
         return false;
@@ -127,7 +132,7 @@ bool ensure_texture( int width, int height )
     view_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
     view_desc.Texture2D.MipLevels = 1;
 
-    if ( FAILED( ui::app.device->CreateShaderResourceView( g_texture, &view_desc, &g_texture_view ) ) )
+    if ( FAILED( render::g_d3d.device->CreateShaderResourceView( g_texture, &view_desc, &g_texture_view ) ) )
     {
         release_texture( );
         return false;
@@ -140,11 +145,11 @@ bool ensure_texture( int width, int height )
 
 bool upload( int width, int height )
 {
-    if ( !g_texture || !ui::app.device )
+    if ( !g_texture || !render::g_d3d.device )
         return false;
 
     ID3D11DeviceContext* ctx = nullptr;
-    ui::app.device->GetImmediateContext( &ctx );
+    render::g_d3d.device->GetImmediateContext( &ctx );
     if ( !ctx )
         return false;
 
@@ -339,6 +344,53 @@ bool fit_rect( ImVec2 a0, ImVec2 a1, ImVec2& out0, ImVec2& out1 )
     return true;
 }
 
+vsp::preview::cham_style preview_style( )
+{
+    const vsp::visuals::settings& s = vsp::visuals::cfg( );
+
+    const vsp::visuals::cham_layer* layer = nullptr;
+    if ( s.cham_enemy.overlay.enabled )
+        layer = &s.cham_enemy.overlay;
+    else if ( s.cham_enemy.primary.enabled )
+        layer = &s.cham_enemy.primary;
+    else if ( s.cham_enemy.secondary.enabled )
+        layer = &s.cham_enemy.secondary;
+
+    const vsp::materials::shading shading =
+        layer ? vsp::materials::shading_of( layer->material ) : vsp::materials::shaded_unlit;
+
+    vsp::preview::cham_style style{};
+    style.enabled = s.cham_enemy.enabled && layer != nullptr;
+    style.lit = layer && shading == vsp::materials::shaded_lit;
+    if ( layer )
+        style.colour = s.cham_enemy.health_color
+                           ? vsp::chams::health_colour( k_preview_health )
+                           : layer->color;
+
+    const vsp::visuals::cham_layer* glow_layer = nullptr;
+    if ( s.cham_enemy.primary.enabled )
+        glow_layer = &s.cham_enemy.primary;
+    else if ( s.cham_enemy.secondary.enabled )
+        glow_layer = &s.cham_enemy.secondary;
+    else if ( s.cham_enemy.overlay.enabled )
+        glow_layer = &s.cham_enemy.overlay;
+
+    if ( style.enabled && ( s.cham_enemy.glow || shading == vsp::materials::shaded_additive ) )
+    {
+        style.halo = true;
+        style.halo_colour = style.colour;
+        if ( glow_layer )
+        {
+            const float opacity = std::clamp( glow_layer->opacity / 100.0f, 0.0f, 1.0f );
+            const ImU32 base = glow_layer->color;
+            const ImU32 a = static_cast< ImU32 >(
+                static_cast< float >( ( base >> IM_COL32_A_SHIFT ) & 0xFF ) * opacity );
+            style.halo_colour = ( base & 0x00FFFFFFu ) | ( a << IM_COL32_A_SHIFT );
+        }
+    }
+    return style;
+}
+
 void draw_model( ImDrawList* dl, ImVec2 a0, ImVec2 a1, vsp::visuals::player& p )
 {
     const int rect_w = static_cast< int >( a1.x - a0.x );
@@ -365,13 +417,17 @@ void draw_model( ImDrawList* dl, ImVec2 a0, ImVec2 a1, vsp::visuals::player& p )
     if ( !ensure_texture( tex_w, tex_h ) )
         return;
 
-    if ( std::fabs( g_yaw - g_uploaded_yaw ) > 0.0015f )
+    const vsp::preview::cham_style style = preview_style( );
+    const std::uint64_t key = ( style.enabled ? 1u : 0u ) | ( style.lit ? 2u : 0u );
+
+    if ( std::fabs( g_yaw - g_uploaded_yaw ) > 0.0015f || key != g_uploaded_style )
     {
         g_frame = vsp::preview::scene::frame{};
-        vsp::preview::render( g_scene, g_yaw, tex_w, tex_h, g_pixels, &g_frame );
+        vsp::preview::render( g_scene, g_yaw, tex_w, tex_h, g_pixels, &g_frame, &style );
         if ( !upload( tex_w, tex_h ) )
             return;
         g_uploaded_yaw = g_yaw;
+        g_uploaded_style = key;
         build_crop( );
     }
 
@@ -386,8 +442,32 @@ void draw_model( ImDrawList* dl, ImVec2 a0, ImVec2 a1, vsp::visuals::player& p )
     const float inv_h = 1.f / static_cast< float >( g_tex_h );
     const ImVec2 uv0( g_crop[ 0 ] * inv_w, g_crop[ 1 ] * inv_h );
     const ImVec2 uv1( g_crop[ 2 ] * inv_w, g_crop[ 3 ] * inv_h );
+
+    if ( style.halo )
+    {
+        const float centre_x = ( dest_min.x + dest_max.x ) * 0.5f;
+        const float centre_y = ( dest_min.y + dest_max.y ) * 0.5f;
+        const float half_w = ( dest_max.x - dest_min.x ) * 0.5f;
+        const float half_h = ( dest_max.y - dest_min.y ) * 0.5f;
+        static const float k_scale[ 4 ] = { 1.18f, 1.12f, 1.07f, 1.03f };
+        static const float k_alpha[ 4 ] = { 16.f, 26.f, 40.f, 62.f };
+
+        const ImU32 base = style.halo_colour;
+        const float a = static_cast< float >( ( base >> IM_COL32_A_SHIFT ) & 0xFF ) / 255.f;
+        for ( int i = 0; i < 4; ++i )
+        {
+            const ImVec2 h0( centre_x - half_w * k_scale[ i ], centre_y - half_h * k_scale[ i ] );
+            const ImVec2 h1( centre_x + half_w * k_scale[ i ], centre_y + half_h * k_scale[ i ] );
+            const ImU32 colour = ( base & 0x00FFFFFFu ) |
+                                 ( static_cast< ImU32 >( a * k_alpha[ i ] ) << IM_COL32_A_SHIFT );
+            dl->AddImage( static_cast< ImTextureID >( reinterpret_cast< std::uintptr_t >( g_texture_view ) ),
+                          h0, h1, uv0, uv1, colour );
+        }
+    }
+
     dl->AddImage( static_cast< ImTextureID >( reinterpret_cast< std::uintptr_t >( g_texture_view ) ),
-                  dest_min, dest_max, uv0, uv1 );
+                  dest_min, dest_max, uv0, uv1,
+                  style.enabled ? style.colour : IM_COL32_WHITE );
 
     const float scale = ( dest_max.x - dest_min.x ) / ( g_crop[ 2 ] - g_crop[ 0 ] );
     const auto to_screen = [ & ]( float tx, float ty )
@@ -418,8 +498,10 @@ void draw_model( ImDrawList* dl, ImVec2 a0, ImVec2 a1, vsp::visuals::player& p )
     const float body_h = max_y - min_y;
     const float centre_x = ( min_x + max_x ) * 0.5f;
     p.preview = true;
+
+    vsp::visuals::esp_set_text_scale(1.0f);
     p.index = 1;
-    p.health = 74;
+    p.health = k_preview_health;
     p.armor = 58;
     p.team = 2;
     p.hasname = true;
@@ -431,7 +513,9 @@ void draw_model( ImDrawList* dl, ImVec2 a0, ImVec2 a1, vsp::visuals::player& p )
     p.onscreen = true;
 
     vsp::visuals::settings& s = vsp::visuals::cfg( );
+    vsp::visuals::esp_set_preview( true );
     vsp::visuals::esp_reset_text_slots( );
+    const vsp::scale::ui_scope scope;
     if ( s.box )
         vsp::visuals::draw_box( p, dl );
     if ( s.skeleton )
@@ -454,6 +538,8 @@ void draw_model( ImDrawList* dl, ImVec2 a0, ImVec2 a1, vsp::visuals::player& p )
         g_rect_indicator[ i ] = indicators.rect[ i ];
         g_indicator_shown[ i ] = indicators.shown[ i ];
     }
+
+    vsp::visuals::esp_set_preview( false );
 }
 
 }

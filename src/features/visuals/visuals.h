@@ -56,6 +56,7 @@ struct player {
     float width = 0.0f;
     float height = 0.0f;
     bool onscreen = false;
+    std::uint64_t steamid = 0;
 
     bool preview = false;
     matrix view{};
@@ -84,6 +85,11 @@ struct cham_layer {
     int material = 0;
     float opacity = 100.0f;
     float glow = 0.0f;
+};
+
+struct item_box {
+    bool enabled = false;
+    ImU32 color = IM_COL32(173, 192, 255, 200);
 };
 
 struct world_item {
@@ -150,7 +156,26 @@ struct world_settings {
     ImU32 ambient_tint = IM_COL32(173, 192, 255, 255);
     bool sun_color = false;
     ImU32 sun_tint = IM_COL32(255, 236, 210, 255);
-    bool remove_fog = true;
+
+    bool nightmode = false;
+    float nightmode_exposure = 1.0f;
+    ImU32 nightmode_color = IM_COL32(28, 36, 64, 255);
+    bool fullbright = false;
+    ImU32 fullbright_color = IM_COL32(255, 255, 255, 255);
+    float fullbright_intensity = 1.0f;
+
+    bool wall_color = false;
+    ImU32 wall_color_value = IM_COL32(255, 255, 255, 255);
+
+    bool frost = false;
+    float frost_intensity = 1.0f;
+
+    float bloom = -1.0f;
+    bool dof = false;
+    float dof_near = 0.0f;
+    float dof_far = 0.0f;
+    bool gamma = false;
+    float gamma_amount = 1.0f;
     bool remove_3d_skybox = false;
     bool remove_flash = false;
     bool remove_legs = false;
@@ -168,9 +193,20 @@ struct effects_settings {
     bool impacts = false;
     ImU32 impact_color = IM_COL32(173, 192, 255, 255);
     float impact_duration = 1.0f;
+
     bool tracers = false;
-    ImU32 tracer_color = IM_COL32(173, 192, 255, 255);
-    float tracer_duration = 0.5f;
+    ImU32 tracer_color = IM_COL32(192, 203, 229, 200);
+    float tracer_duration = 2.0f;
+    float tracer_thickness = 1.5f;
+    bool tracer_bloom = true;
+    int tracer_max = 40;
+    bool tracer_cubes = true;
+    bool tracer_line = true;
+    float tracer_cube_half = 1.25f;
+    ImU32 tracer_cube_edge = IM_COL32(192, 203, 229, 230);
+    float tracer_cube_face_alpha = 38.f;
+    float tracer_fade_near = 45.f;
+    float tracer_fade_far = 160.f;
     bool death_effect = false;
     ImU32 death_color = IM_COL32(255, 255, 255, 255);
     float death_duration = 1.6f;
@@ -188,13 +224,6 @@ struct trail_settings {
     bool enabled = false;
     ImU32 color = IM_COL32(255, 171, 234, 220);
     float duration = 2.0f;
-};
-
-struct rcs_settings {
-    bool enabled = false;
-    int strength = 100;
-    int minimum = 95;
-    int maximum = 105;
 };
 
 struct settings {
@@ -245,18 +274,29 @@ struct settings {
     cham_layer cham_weapon_drop{};
     cham_layer cham_grenade{};
 
+    item_box box_c4{};
+    item_box box_weapon{};
+    item_box box_grenade{};
+
+    bool item_names = false;
+
     int health_side = 0;
     int armor_side = 1;
     int name_side = 2;
     int name_lane = 1;
-    int flag_side[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
-    int flag_lane[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-    int indicator_side[3] = { 1, 1, 1 };
-    int indicator_lane[3] = { 2, 2, 2 };
+    int flag_side[8] = { 0, 0, 0, 1, 1, 1, 0, 3 };
+    int flag_lane[8] = { 0, 0, 0, 0, 0, 0, 0, 1 };
+    int indicator_side[3] = { 3, 3, 3 };
+    int indicator_lane[3] = { 1, 2, 0 };
 
     int text_font = 0;
     float text_size = 10.0f;
     bool text_outline = false;
+
+    bool avatar = false;
+    bool head_circle = false;
+    ImU32 head_circle_color = IM_COL32(240, 240, 240, 200);
+    float head_circle_thickness = 1.0f;
 
     cham_target cham_local{};
     cham_target cham_enemy{};
@@ -272,7 +312,6 @@ struct settings {
     effects_settings effects{};
     hat_settings hat{};
     trail_settings trail{};
-    rcs_settings rcs{};
 };
 
 struct scene_state {
@@ -361,6 +400,12 @@ ImVec4 esp_text_slot(const player& p, int order, int side, int lane, float width
                      float height);
 
 void draw_box(const player& p, ImDrawList* target = nullptr);
+
+void draw_head_circle(const player& p, ImDrawList* target = nullptr);
+
+void draw_avatar(const player& p, ImDrawList* target = nullptr);
+
+void avatar_request(std::uint64_t steamid);
 void draw_skeleton(const player& p, ImDrawList* target = nullptr);
 void draw_skeleton_screen(const ImVec2* points, const bool* valid,
                           ImDrawList* target = nullptr);
@@ -372,6 +417,11 @@ ImVec4 draw_armor(const player& p, ImDrawList* target = nullptr);
 ImVec4 draw_name(const player& p, ImDrawList* target = nullptr);
 
 void esp_reset_text_slots();
+
+void esp_set_text_scale(float value);
+float esp_text_scale();
+
+void esp_set_preview(bool value);
 esp_flags_layout draw_flags(const player& p, ImDrawList* target = nullptr);
 esp_indicators_layout draw_indicators(const player& p, ImDrawList* target = nullptr);
 void draw_spectators(const world& w);

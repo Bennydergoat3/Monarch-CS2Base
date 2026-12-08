@@ -12,7 +12,7 @@
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
-    <ProjectGuid>{6F1D2A44-3C58-4E19-8B72-1D9A5C0E7F11}</ProjectGuid>
+    <ProjectGuid>{7C1A9E3B-2D4F-4A81-9E6B-0C5F8A2D4170}</ProjectGuid>
     <RootNamespace>monarch</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
@@ -21,19 +21,21 @@
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
     <PlatformToolset>v143</PlatformToolset>
-    <CharacterSet>Unicode</CharacterSet>
+    <CharacterSet>MultiByte</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v143</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
-    <CharacterSet>Unicode</CharacterSet>
+    <CharacterSet>MultiByte</CharacterSet>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings" />
   <ImportGroup Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <OutDir>$(ProjectDir)build\</OutDir>
     <IntDir>$(ProjectDir)build\obj\monarch\</IntDir>
@@ -42,22 +44,22 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
-      <SDLCheck>true</SDLCheck>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <PreprocessorDefinitions>NOMINMAX;IMGUI_DEFINE_MATH_OPERATORS;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)src\menu;$(ProjectDir)src\menu\imgui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>NOMINMAX;IMGUI_DEFINE_MATH_OPERATORS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)src\core;$(ProjectDir)src\sdk;$(ProjectDir)src\features;$(ProjectDir)src\menu;$(ProjectDir)src\overlay;$(ProjectDir)src\menu\imgui;$(ProjectDir)src\menu\resources;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalOptions>/Zc:threadSafeInit- %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
-      <SubSystem>Windows</SubSystem>
       <AdditionalDependencies>d3d11.lib;dxgi.lib;dwmapi.lib;windowscodecs.lib;ole32.lib;shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
@@ -75,29 +77,40 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\app\main.cpp" />
+    <ClCompile Include="src\overlay\hook.cpp" />
+    <ClCompile Include="src\overlay\bloom2d.cpp" />
+    <ClCompile Include="src\overlay\scale.cpp" />
     <ClCompile Include="src\core\log.cpp" />
     <ClCompile Include="src\core\pattern.cpp" />
     <ClCompile Include="src\core\detour.cpp" />
     <ClCompile Include="src\core\cvar.cpp" />
     <ClCompile Include="src\core\config.cpp" />
+    <ClCompile Include="src\features\combat\combat.cpp" />
+    <ClCompile Include="src\features\combat\aimbot.cpp" />
+    <ClCompile Include="src\features\combat\triggerbot.cpp" />
+    <ClCompile Include="src\features\hud\hud.cpp" />
+    <ClCompile Include="src\features\hud\hudsettings.cpp" />
     <ClCompile Include="src\features\misc\camera.cpp" />
     <ClCompile Include="src\features\misc\sounds.cpp" />
-    <ClCompile Include="src\features\hud\hudsettings.cpp" />
-    <ClCompile Include="src\features\combat\penetrationsettings.cpp" />
-    <ClCompile Include="src\features\preview\model.cpp" />
-    <ClCompile Include="src\features\preview\previewasset.cpp" />
-    <ClCompile Include="src\features\visuals\layout.cpp" />
     <ClCompile Include="src\features\misc\effects.cpp" />
     <ClCompile Include="src\features\misc\viewmodel.cpp" />
     <ClCompile Include="src\features\misc\skybox.cpp" />
     <ClCompile Include="src\features\misc\worldcolor.cpp" />
     <ClCompile Include="src\features\misc\removals.cpp" />
+    <ClCompile Include="src\features\misc\scene.cpp" />
+    <ClCompile Include="src\features\misc\tracer.cpp" />
+    <ClCompile Include="src\features\misc\deatheffect.cpp" />
+    <ClCompile Include="src\features\misc\movement.cpp" />
+    <ClCompile Include="src\features\preview\model.cpp" />
+    <ClCompile Include="src\features\preview\previewasset.cpp" />
     <ClCompile Include="src\features\skins\econ.cpp" />
     <ClCompile Include="src\features\skins\vpk.cpp" />
     <ClCompile Include="src\features\skins\vpkdecode.cpp" />
     <ClCompile Include="src\features\skins\skins.cpp" />
     <ClCompile Include="src\features\visuals\visuals.cpp" />
     <ClCompile Include="src\features\visuals\box.cpp" />
+    <ClCompile Include="src\features\visuals\avatars.cpp" />
     <ClCompile Include="src\features\visuals\skeleton.cpp" />
     <ClCompile Include="src\features\visuals\health.cpp" />
     <ClCompile Include="src\features\visuals\armor.cpp" />
@@ -110,10 +123,7 @@
     <ClCompile Include="src\features\visuals\materials.cpp" />
     <ClCompile Include="src\features\visuals\chams.cpp" />
     <ClCompile Include="src\features\visuals\grenades.cpp" />
-    <ClCompile Include="src\features\combat\combat.cpp" />
-    <ClCompile Include="src\features\combat\aimbot.cpp" />
-    <ClCompile Include="src\features\combat\triggerbot.cpp" />
-    <ClCompile Include="src\overlay\weather.cpp" />
+    <ClCompile Include="src\features\visuals\layout.cpp" />
     <ClCompile Include="src\menu\menu.cpp" />
     <ClCompile Include="src\menu\fonts.cpp" />
     <ClCompile Include="src\menu\preview.cpp" />
@@ -123,12 +133,6 @@
     <ClCompile Include="src\menu\imgui\imgui_widgets.cpp" />
     <ClCompile Include="src\menu\imgui\imgui_impl_win32.cpp" />
     <ClCompile Include="src\menu\imgui\imgui_impl_dx11.cpp" />
-    <ClCompile Include="src\app\entry.cpp" />
-    <ClCompile Include="src\overlay\hook.cpp" />
-    <ClCompile Include="src\features\hud\hud.cpp" />
-    <ClCompile Include="src\features\combat\penetration.cpp" />
-    <ClCompile Include="src\features\misc\tracer.cpp" />
-    <ClCompile Include="src\features\misc\deatheffect.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\app\injector\loader.h" />
@@ -140,12 +144,13 @@
     <ClInclude Include="src\core\log.h" />
     <ClInclude Include="src\core\pattern.h" />
     <ClInclude Include="src\features\combat\combat.h" />
-    <ClInclude Include="src\features\combat\penetration.h" />
     <ClInclude Include="src\features\hud\hud.h" />
     <ClInclude Include="src\features\misc\camera.h" />
     <ClInclude Include="src\features\misc\deatheffect.h" />
     <ClInclude Include="src\features\misc\effects.h" />
+    <ClInclude Include="src\features\misc\movement.h" />
     <ClInclude Include="src\features\misc\removals.h" />
+    <ClInclude Include="src\features\misc\scene.h" />
     <ClInclude Include="src\features\misc\skybox.h" />
     <ClInclude Include="src\features\misc\sounds.h" />
     <ClInclude Include="src\features\misc\tracer.h" />
@@ -161,7 +166,6 @@
     <ClInclude Include="src\features\visuals\materials.h" />
     <ClInclude Include="src\features\visuals\materialtemplates.h" />
     <ClInclude Include="src\features\visuals\visuals.h" />
-    <ClInclude Include="src\menu\components.h" />
     <ClInclude Include="src\menu\fonts.hpp" />
     <ClInclude Include="src\menu\imgui\imconfig.h" />
     <ClInclude Include="src\menu\imgui\imgui.h" />
@@ -171,23 +175,27 @@
     <ClInclude Include="src\menu\imgui\imstb_rectpack.h" />
     <ClInclude Include="src\menu\imgui\imstb_textedit.h" />
     <ClInclude Include="src\menu\imgui\imstb_truetype.h" />
+    <ClInclude Include="src\menu\lazyui\lazyui.hpp" />
+    <ClInclude Include="src\menu\lazyui\runtime.hpp" />
     <ClInclude Include="src\menu\menu.h" />
     <ClInclude Include="src\menu\preview.h" />
-    <ClInclude Include="src\menu\resources\fa_icons.h" />
-    <ClInclude Include="src\menu\resources\font.h" />
+    <ClInclude Include="src\menu\resources\components.h" />
+    <ClInclude Include="src\menu\resources\faicons.h" />
+    <ClInclude Include="src\menu\resources\fonts.h" />
     <ClInclude Include="src\menu\resources\heading.h" />
-    <ClInclude Include="src\menu\resources\logo_monarch.h" />
+    <ClInclude Include="src\menu\resources\logomonarch.h" />
     <ClInclude Include="src\menu\resources\stb_image.h" />
     <ClInclude Include="src\menu\resources\theme.h" />
     <ClInclude Include="src\menu\resources\weaponphotos.h" />
     <ClInclude Include="src\menu\theme.h" />
-    <ClInclude Include="src\menu\ui\runtime.hpp" />
-    <ClInclude Include="src\menu\ui\ui.hpp" />
+    <ClInclude Include="src\overlay\bloom2d.h" />
+    <ClInclude Include="src\overlay\device.h" />
     <ClInclude Include="src\overlay\hook.h" />
-    <ClInclude Include="src\overlay\weather.h" />
+    <ClInclude Include="src\overlay\scale.h" />
     <ClInclude Include="src\overlay\window.h" />
     <ClInclude Include="src\sdk\offsets.h" />
     <ClInclude Include="src\sdk\schema.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets" />
 </Project>

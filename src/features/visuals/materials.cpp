@@ -153,6 +153,25 @@ int with_through_walls(int style_index, bool through) {
     return style_index;
 }
 
+shading shading_of(int style_index) {
+    switch (style_index) {
+    case style::matte:
+    case style::matte_ignorez:
+    case style::metallic:
+    case style::pearl:
+        return shaded_lit;
+    case style::glow:
+    case style::glow_ignorez:
+    case style::outlines:
+    case style::outlines_ignorez:
+    case style::distortion:
+    case style::distortion_ignorez:
+        return shaded_additive;
+    default:
+        return shaded_unlit;
+    }
+}
+
 bool init() {
     if (g_ready) return true;
     if (g_attempted) return false;

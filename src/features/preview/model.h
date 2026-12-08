@@ -48,9 +48,18 @@ struct scene {
     bool ready = false;
 };
 
+struct cham_style {
+    bool enabled = false;
+    bool lit = false;
+    std::uint32_t colour = 0x96FFC0ADu;
+    bool halo = false;
+    std::uint32_t halo_colour = 0x96FFC0ADu;
+};
+
 bool load(scene& out);
 
 void render(const scene& source, float yaw, int width, int height,
-            std::vector<std::uint32_t>& out, scene::frame* frame_out = nullptr);
+            std::vector<std::uint32_t>& out, scene::frame* frame_out = nullptr,
+            const cham_style* style = nullptr);
 
 }

@@ -33,16 +33,12 @@ inline constexpr const char* renderscope =
 inline constexpr const char* rendercrosshair =
     "client.dll:48895C24??574883EC??488BD9E8????????4885C0";
 
-inline constexpr const char* tracefilterinit =
-    "client.dll:48895C24??48897424??574883EC??0FB641??33FF24";
-inline constexpr const char* tracebulletinit =
-    "client.dll:48895C24??48897424??574883EC??488D79??33F6C747";
-inline constexpr const char* tracebullet =
-    "client.dll:48895C24??48896C24??48897424??57415641574883EC??????????4D8D71";
 inline constexpr const char* preparematerial =
     "materialsystem2.dll:48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30 48 8B 59 20";
 inline constexpr const char* createMaterial =
     "materialsystem2.dll:48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 81 EC ?? ?? ?? ?? 48 8B 05";
+inline constexpr const char* pixelShaderCreate =
+    "rendersystemdx11.dll:48 8B C4 55 56 48 8D 6C 24 88 48 81 EC 78 01 00 00 48 89 78 E8 45 32 DB 4C 89 60 E0 4C 8B E2 4C 89 68 D8 4C 8B E9 4C 89 70 D0 45 33 F6 4C 89 78 C8 8B 05 ?? ?? ?? ?? 49 63 F0 44 89 74 24 30 44 88 5C 24 34 83 F8 05";
 inline constexpr const char* kv3load =
     "tier0.dll:44 24 28 48 89 7C 24 20 E8 ?? ?? ?? ?? 0F B6 D8 8B 4C 24 44";
 inline constexpr const char* kv3alloc =

@@ -2,52 +2,64 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="src\app">
-      <UniqueIdentifier>{80f47bc0-1f5b-5244-b4d9-e96960fc37a9}</UniqueIdentifier>
+      <UniqueIdentifier>{591C951F-C4DA-5FB6-AB51-330EDFAAF4F6}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\app\injector">
-      <UniqueIdentifier>{db20b3a8-03bf-5dc2-8110-47176bd71424}</UniqueIdentifier>
+      <UniqueIdentifier>{5B7F5477-BC22-5FE9-9A3B-F7FD7838B320}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\core">
-      <UniqueIdentifier>{6378827e-0dad-5ead-acd6-c1a2a78acb98}</UniqueIdentifier>
+      <UniqueIdentifier>{0B6E270C-A97C-5E48-BDF9-3AA95BEBEBA5}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\features\combat">
-      <UniqueIdentifier>{466878b8-ff79-5512-9afe-b63dbf839e54}</UniqueIdentifier>
+      <UniqueIdentifier>{97984675-0A9C-5393-ACC6-570F0B9AD350}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\features\hud">
-      <UniqueIdentifier>{0459f10a-178a-5052-9ad5-6b1d48581321}</UniqueIdentifier>
+      <UniqueIdentifier>{FD87BB6E-D84D-5EE0-9862-0F2BD237AB47}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\features\misc">
-      <UniqueIdentifier>{4ff9d552-191e-51fb-9351-e387d39cfeb3}</UniqueIdentifier>
+      <UniqueIdentifier>{68AB6752-562D-5152-9F46-71957E702415}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\features\preview">
-      <UniqueIdentifier>{0ceff2fd-b48b-5fcf-a327-fe087463a94f}</UniqueIdentifier>
+      <UniqueIdentifier>{69842A7A-8EE0-5D24-9958-A441ADFEB0C6}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\features\skins">
-      <UniqueIdentifier>{4b202d47-4221-5a79-adc7-c620485a7f7b}</UniqueIdentifier>
+      <UniqueIdentifier>{14501A47-C0E0-5CDF-8665-E536932F6AFC}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\features\visuals">
-      <UniqueIdentifier>{1209a222-f813-5b22-9b6b-bdf580b6f01b}</UniqueIdentifier>
+      <UniqueIdentifier>{AF74AB0E-5A0D-5816-86C3-31A1692FE935}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\menu">
-      <UniqueIdentifier>{6d365ea6-d3ec-5572-96dc-a6d6ae8b9fdb}</UniqueIdentifier>
+      <UniqueIdentifier>{EE3F9E93-0274-5B41-B3F9-F23D706176CA}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\menu\imgui">
-      <UniqueIdentifier>{e6d791c7-6f22-5408-a2a6-c4c5831de888}</UniqueIdentifier>
+      <UniqueIdentifier>{680E07B3-E92B-5919-B698-CADFB2C9AFF1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\menu\lazyui">
+      <UniqueIdentifier>{3DF2AA6D-D731-5407-9286-FF64B6E1CB05}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\menu\resources">
-      <UniqueIdentifier>{1fef25bb-9143-51c4-8a4a-fa94433567c1}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="src\menu\ui">
-      <UniqueIdentifier>{6ae228a5-2dd4-5b91-b3fa-c17eee6e3a4c}</UniqueIdentifier>
+      <UniqueIdentifier>{939BBBC9-C9CB-5ABD-AB03-C1FF3ABB9B18}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\overlay">
-      <UniqueIdentifier>{21f3d710-4ac7-5163-b79d-3f358214c4de}</UniqueIdentifier>
+      <UniqueIdentifier>{0B8FE78F-72D0-5F08-8D79-BFE6E2250AB5}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\sdk">
-      <UniqueIdentifier>{2f42a98b-028e-5011-859f-c77c9dd75f68}</UniqueIdentifier>
+      <UniqueIdentifier>{7B921559-1604-5657-8640-21FBEA3FA09E}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\app\main.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClCompile Include="src\overlay\hook.cpp">
+      <Filter>src\overlay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\overlay\bloom2d.cpp">
+      <Filter>src\overlay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\overlay\scale.cpp">
+      <Filter>src\overlay</Filter>
+    </ClCompile>
     <ClCompile Include="src\core\log.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
@@ -63,26 +75,26 @@
     <ClCompile Include="src\core\config.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
+    <ClCompile Include="src\features\combat\combat.cpp">
+      <Filter>src\features\combat</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\combat\aimbot.cpp">
+      <Filter>src\features\combat</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\combat\triggerbot.cpp">
+      <Filter>src\features\combat</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\hud\hud.cpp">
+      <Filter>src\features\hud</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\hud\hudsettings.cpp">
+      <Filter>src\features\hud</Filter>
+    </ClCompile>
     <ClCompile Include="src\features\misc\camera.cpp">
       <Filter>src\features\misc</Filter>
     </ClCompile>
     <ClCompile Include="src\features\misc\sounds.cpp">
       <Filter>src\features\misc</Filter>
-    </ClCompile>
-    <ClCompile Include="src\features\hud\hudsettings.cpp">
-      <Filter>src\features\hud</Filter>
-    </ClCompile>
-    <ClCompile Include="src\features\combat\penetrationsettings.cpp">
-      <Filter>src\features\combat</Filter>
-    </ClCompile>
-    <ClCompile Include="src\features\preview\model.cpp">
-      <Filter>src\features\preview</Filter>
-    </ClCompile>
-    <ClCompile Include="src\features\preview\previewasset.cpp">
-      <Filter>src\features\preview</Filter>
-    </ClCompile>
-    <ClCompile Include="src\features\visuals\layout.cpp">
-      <Filter>src\features\visuals</Filter>
     </ClCompile>
     <ClCompile Include="src\features\misc\effects.cpp">
       <Filter>src\features\misc</Filter>
@@ -98,6 +110,24 @@
     </ClCompile>
     <ClCompile Include="src\features\misc\removals.cpp">
       <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\scene.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\tracer.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\deatheffect.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\movement.cpp">
+      <Filter>src\features\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\preview\model.cpp">
+      <Filter>src\features\preview</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\preview\previewasset.cpp">
+      <Filter>src\features\preview</Filter>
     </ClCompile>
     <ClCompile Include="src\features\skins\econ.cpp">
       <Filter>src\features\skins</Filter>
@@ -115,6 +145,9 @@
       <Filter>src\features\visuals</Filter>
     </ClCompile>
     <ClCompile Include="src\features\visuals\box.cpp">
+      <Filter>src\features\visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visuals\avatars.cpp">
       <Filter>src\features\visuals</Filter>
     </ClCompile>
     <ClCompile Include="src\features\visuals\skeleton.cpp">
@@ -153,17 +186,8 @@
     <ClCompile Include="src\features\visuals\grenades.cpp">
       <Filter>src\features\visuals</Filter>
     </ClCompile>
-    <ClCompile Include="src\features\combat\combat.cpp">
-      <Filter>src\features\combat</Filter>
-    </ClCompile>
-    <ClCompile Include="src\features\combat\aimbot.cpp">
-      <Filter>src\features\combat</Filter>
-    </ClCompile>
-    <ClCompile Include="src\features\combat\triggerbot.cpp">
-      <Filter>src\features\combat</Filter>
-    </ClCompile>
-    <ClCompile Include="src\overlay\weather.cpp">
-      <Filter>src\overlay</Filter>
+    <ClCompile Include="src\features\visuals\layout.cpp">
+      <Filter>src\features\visuals</Filter>
     </ClCompile>
     <ClCompile Include="src\menu\menu.cpp">
       <Filter>src\menu</Filter>
@@ -192,24 +216,8 @@
     <ClCompile Include="src\menu\imgui\imgui_impl_dx11.cpp">
       <Filter>src\menu\imgui</Filter>
     </ClCompile>
-    <ClCompile Include="src\app\entry.cpp">
-      <Filter>src\app</Filter>
-    </ClCompile>
-    <ClCompile Include="src\overlay\hook.cpp">
-      <Filter>src\overlay</Filter>
-    </ClCompile>
-    <ClCompile Include="src\features\hud\hud.cpp">
-      <Filter>src\features\hud</Filter>
-    </ClCompile>
-    <ClCompile Include="src\features\combat\penetration.cpp">
-      <Filter>src\features\combat</Filter>
-    </ClCompile>
-    <ClCompile Include="src\features\misc\tracer.cpp">
-      <Filter>src\features\misc</Filter>
-    </ClCompile>
-    <ClCompile Include="src\features\misc\deatheffect.cpp">
-      <Filter>src\features\misc</Filter>
-    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
     <ClInclude Include="src\app\injector\loader.h">
       <Filter>src\app\injector</Filter>
     </ClInclude>
@@ -237,9 +245,6 @@
     <ClInclude Include="src\features\combat\combat.h">
       <Filter>src\features\combat</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\combat\penetration.h">
-      <Filter>src\features\combat</Filter>
-    </ClInclude>
     <ClInclude Include="src\features\hud\hud.h">
       <Filter>src\features\hud</Filter>
     </ClInclude>
@@ -252,7 +257,13 @@
     <ClInclude Include="src\features\misc\effects.h">
       <Filter>src\features\misc</Filter>
     </ClInclude>
+    <ClInclude Include="src\features\misc\movement.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
     <ClInclude Include="src\features\misc\removals.h">
+      <Filter>src\features\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\scene.h">
       <Filter>src\features\misc</Filter>
     </ClInclude>
     <ClInclude Include="src\features\misc\skybox.h">
@@ -300,9 +311,6 @@
     <ClInclude Include="src\features\visuals\visuals.h">
       <Filter>src\features\visuals</Filter>
     </ClInclude>
-    <ClInclude Include="src\menu\components.h">
-      <Filter>src\menu</Filter>
-    </ClInclude>
     <ClInclude Include="src\menu\fonts.hpp">
       <Filter>src\menu</Filter>
     </ClInclude>
@@ -330,22 +338,31 @@
     <ClInclude Include="src\menu\imgui\imstb_truetype.h">
       <Filter>src\menu\imgui</Filter>
     </ClInclude>
+    <ClInclude Include="src\menu\lazyui\lazyui.hpp">
+      <Filter>src\menu\lazyui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\lazyui\runtime.hpp">
+      <Filter>src\menu\lazyui</Filter>
+    </ClInclude>
     <ClInclude Include="src\menu\menu.h">
       <Filter>src\menu</Filter>
     </ClInclude>
     <ClInclude Include="src\menu\preview.h">
       <Filter>src\menu</Filter>
     </ClInclude>
-    <ClInclude Include="src\menu\resources\fa_icons.h">
+    <ClInclude Include="src\menu\resources\components.h">
       <Filter>src\menu\resources</Filter>
     </ClInclude>
-    <ClInclude Include="src\menu\resources\font.h">
+    <ClInclude Include="src\menu\resources\faicons.h">
+      <Filter>src\menu\resources</Filter>
+    </ClInclude>
+    <ClInclude Include="src\menu\resources\fonts.h">
       <Filter>src\menu\resources</Filter>
     </ClInclude>
     <ClInclude Include="src\menu\resources\heading.h">
       <Filter>src\menu\resources</Filter>
     </ClInclude>
-    <ClInclude Include="src\menu\resources\logo_monarch.h">
+    <ClInclude Include="src\menu\resources\logomonarch.h">
       <Filter>src\menu\resources</Filter>
     </ClInclude>
     <ClInclude Include="src\menu\resources\stb_image.h">
@@ -360,16 +377,16 @@
     <ClInclude Include="src\menu\theme.h">
       <Filter>src\menu</Filter>
     </ClInclude>
-    <ClInclude Include="src\menu\ui\runtime.hpp">
-      <Filter>src\menu\ui</Filter>
+    <ClInclude Include="src\overlay\bloom2d.h">
+      <Filter>src\overlay</Filter>
     </ClInclude>
-    <ClInclude Include="src\menu\ui\ui.hpp">
-      <Filter>src\menu\ui</Filter>
+    <ClInclude Include="src\overlay\device.h">
+      <Filter>src\overlay</Filter>
     </ClInclude>
     <ClInclude Include="src\overlay\hook.h">
       <Filter>src\overlay</Filter>
     </ClInclude>
-    <ClInclude Include="src\overlay\weather.h">
+    <ClInclude Include="src\overlay\scale.h">
       <Filter>src\overlay</Filter>
     </ClInclude>
     <ClInclude Include="src\overlay\window.h">

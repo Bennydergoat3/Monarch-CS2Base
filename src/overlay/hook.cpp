@@ -2,19 +2,19 @@
 
 #include "core/detour.h"
 #include "core/log.h"
+#include "overlay/bloom2d.h"
 #include "core/pattern.h"
 #include "features/skins/skins.h"
 #include "features/combat/combat.h"
-#include "features/combat/penetration.h"
 #include "features/hud/hud.h"
 #include "features/misc/deatheffect.h"
+#include "features/misc/movement.h"
 #include "features/misc/skybox.h"
 #include "features/misc/tracer.h"
 #include "features/visuals/visuals.h"
-#include "overlay/weather.h"
 #include "menu/menu.h"
 #include "menu/fonts.hpp"
-#include "menu/ui/ui.hpp"
+#include "overlay/device.h"
 
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -23,6 +23,7 @@
 #include <d3d11.h>
 #include <dxgi.h>
 #include <windows.h>
+#include "overlay/scale.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wp,
                                                             LPARAM lp);
@@ -53,17 +54,51 @@ WNDPROC g_wndproc = nullptr;
 bool g_ready = false;
 bool g_open = true;
 
-void create_target(IDXGISwapChain* swap) {
+ImVec2 g_render_size{};
+
+void sync_target(IDXGISwapChain* swap) {
+    if (!g_device || !swap)
+        return;
+
     ID3D11Texture2D* back = nullptr;
-    if (SUCCEEDED(swap->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&back))) &&
-        back) {
-        const HRESULT result = g_device->CreateRenderTargetView(back, nullptr, &g_target);
-        log::write("render target %s (hr=0x%08lX)", SUCCEEDED(result) ? "created" : "failed",
-                   result);
-        back->Release();
-    } else {
-        log::write("swapchain GetBuffer failed");
+    if (FAILED(swap->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&back))) ||
+        !back) {
+
+        static DWORD last = 0;
+        const DWORD now = GetTickCount();
+        if (now - last > 2000) {
+            last = now;
+            log::write("swapchain GetBuffer failed");
+        }
+        return;
     }
+
+    D3D11_TEXTURE2D_DESC desc{};
+    back->GetDesc(&desc);
+    if (desc.Width < 2 || desc.Height < 2) {
+        back->Release();
+        return;
+    }
+
+    const ImVec2 pixels(static_cast<float>(desc.Width), static_cast<float>(desc.Height));
+    if (g_target && pixels.x == g_render_size.x && pixels.y == g_render_size.y) {
+        back->Release();
+        return;
+    }
+
+    if (g_target) {
+        g_target->Release();
+        g_target = nullptr;
+    }
+
+    const HRESULT result = g_device->CreateRenderTargetView(back, nullptr, &g_target);
+    if (SUCCEEDED(result) && g_target) {
+        g_render_size = pixels;
+        log::write("render target created %ux%u", desc.Width, desc.Height);
+    } else {
+        log::write("render target failed (hr=0x%08lX)", result);
+    }
+    back->Release();
 }
 
 LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -97,7 +132,7 @@ void init_ui(IDXGISwapChain* swap) {
     g_hwnd = desc.OutputWindow;
     log::write("init_ui: device=%p context=%p hwnd=%p buffer=%lux%lu", g_device, g_context,
                g_hwnd, desc.BufferDesc.Width, desc.BufferDesc.Height);
-    create_target(swap);
+    sync_target(swap);
 
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
@@ -105,8 +140,8 @@ void init_ui(IDXGISwapChain* swap) {
     io.LogFilename = nullptr;
     ImGui::StyleColorsDark();
     if (swap) {
-        swap->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void**>(&ui::app.device));
-        ui::app.swap_chain = swap;
+        swap->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void**>(&render::g_d3d.device));
+        render::g_d3d.swap = swap;
     }
     ::ui::load_fonts();
     ui::menu::load_fonts();
@@ -128,7 +163,7 @@ HRESULT WINAPI present(IDXGISwapChain* swap, UINT sync, UINT flags) {
 
     static unsigned long frames = 0;
     if (g_ready) {
-        if (!g_target) create_target(swap);
+        sync_target(swap);
 
         if (GetAsyncKeyState(VK_INSERT) & 1) {
             g_open = !g_open;
@@ -141,22 +176,37 @@ HRESULT WINAPI present(IDXGISwapChain* swap, UINT sync, UINT flags) {
 
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
-        ImGui::GetIO().MouseDrawCursor = g_open;
+
+        ImGuiIO& io = ImGui::GetIO();
+
+        io.DisplaySize = g_render_size;
+        io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+        vsp::scale::update(g_hwnd);
+
+        RECT client{};
+        if (g_open && g_render_size.x > 1.0f && g_render_size.y > 1.0f &&
+            GetForegroundWindow() == g_hwnd && GetClientRect(g_hwnd, &client)) {
+            const float client_w = static_cast<float>(client.right - client.left);
+            const float client_h = static_cast<float>(client.bottom - client.top);
+            if (client_w > 1.0f && client_h > 1.0f &&
+                (client_w != g_render_size.x || client_h != g_render_size.y)) {
+                POINT point{};
+                if (GetCursorPos(&point) && ScreenToClient(g_hwnd, &point))
+                    io.AddMousePosEvent(point.x * (g_render_size.x / client_w),
+                                        point.y * (g_render_size.y / client_h));
+            }
+        }
+
+        io.MouseDrawCursor = g_open;
         if (g_open) ::ClipCursor(nullptr);
         ImGui::NewFrame();
 
         if (g_open) {
-            RECT client{};
-            GetClientRect(g_hwnd, &client);
-            const float screenw = static_cast<float>(client.right);
-            const float screenh = static_cast<float>(client.bottom);
             const ImVec2 frame = ui::menu::size( );
-            const float width = frame.x;
-            const float height = frame.y;
-            const float x = (screenw - width) * 0.5f;
-            const float y = (screenh - height) * 0.5f;
+            const float x = (g_render_size.x - frame.x) * 0.5f;
+            const float y = (g_render_size.y - frame.y) * 0.5f;
             ui::menu::draw(ImVec2(x < 0.0f ? 0.0f : x, y < 0.0f ? 0.0f : y),
-                           ImVec2(width, height));
+                           ImVec2(frame.x, frame.y));
         }
 
         if (trace) log::write("present: frame %lu menu done", frames);
@@ -166,19 +216,21 @@ HRESULT WINAPI present(IDXGISwapChain* swap, UINT sync, UINT flags) {
         visuals::render();
         if (trace) log::write("present: frame %lu visuals done", frames);
 
-        vsp::weather::render();
         vsp::tracer::render();
         vsp::death_effect::render();
         vsp::hud::render(g_open);
-        vsp::combat::penetration::tick(g_open);
-        if (trace) log::write("present: frame %lu hud+pen done", frames);
+        if (trace) log::write("present: frame %lu hud done", frames);
         combat::render(g_open);
+        vsp::movement::tick(g_open);
         if (trace) log::write("present: frame %lu combat done", frames);
 
         ImGui::Render();
         if (g_target) {
             g_context->OMSetRenderTargets(1, &g_target, nullptr);
             ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+            bloom2d::initialize(g_device, g_context);
+            bloom2d::render(g_target, static_cast<unsigned>(g_render_size.x),
+                            static_cast<unsigned>(g_render_size.y));
         }
 
         if (frames == 0) log::write("present: first frame drawn");
@@ -189,15 +241,17 @@ HRESULT WINAPI present(IDXGISwapChain* swap, UINT sync, UINT flags) {
     return g_present(swap, sync, flags);
 }
 
-HRESULT WINAPI resize(IDXGISwapChain* swap, UINT width, UINT height, UINT count, DXGI_FORMAT format,
-                      UINT flags) {
-    log::write("resize: %ux%u", width, height);
+HRESULT WINAPI resize(IDXGISwapChain* swap, UINT buffers, UINT width, UINT height,
+                      DXGI_FORMAT format, UINT flags) {
+    log::write("resize: buffers=%u size=%ux%u format=%d flags=0x%08X", buffers, width, height,
+               static_cast<int>(format), flags);
     if (g_target) {
         g_target->Release();
         g_target = nullptr;
     }
-    const HRESULT result = g_resize(swap, width, height, count, format, flags);
-    if (g_ready) create_target(swap);
+    g_render_size = ImVec2{};
+    const HRESULT result = g_resize(swap, buffers, width, height, format, flags);
+    if (g_ready) sync_target(swap);
     return result;
 }
 
